@@ -1,0 +1,805 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  CheckCircle2,
+  Search,
+  Upload,
+  ArrowRight,
+  ArrowLeft,
+  Sparkles,
+} from "lucide-react";
+import {
+  BODY_TYPE_KEYS,
+  COLOR_KEYS,
+  DRIVETRAIN_KEYS,
+  FINNISH_REGIONS,
+  FUEL_KEYS,
+  MAKES_AND_MODELS,
+  TRANSMISSION_KEYS,
+  type BodyTypeKey,
+  type ColorKey,
+  type DrivetrainKey,
+  type FuelKey,
+  type TransmissionKey,
+} from "@/lib/data/types";
+import type { Locale } from "@/lib/i18n/config";
+import { formatEur, type Dictionary } from "@/lib/i18n";
+
+const PRESET_PHOTOS = [
+  "/cars/suv-harbor.jpg",
+  "/cars/ev-villa.jpg",
+  "/cars/wagon-coast.jpg",
+  "/cars/ev-showroom.jpg",
+  "/cars/sedan-winter.jpg",
+  "/cars/crossover-forest.jpg",
+  "/cars/hatchback-city.jpg",
+  "/cars/copper-ev.jpg",
+  "/cars/interior-nordic.jpg",
+];
+
+const NORDIC_OPTIONS = [
+  "Webasto / Eberspächer",
+  "Lämpöpumppu / Heat pump",
+  "Lämmitettävä ohjauspyörä",
+  "Lämmitettävä tuulilasi",
+  "Kahdet renkaat vanteineen",
+  "Vetokoukku / Towbar",
+];
+
+export function SellCarWizard({
+  locale,
+  dict,
+  initialPrice,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  initialPrice?: number;
+}) {
+  const [step, setStep] = useState(0);
+  const [plate, setPlate] = useState("");
+  const [lookupStatus, setLookupStatus] = useState<"idle" | "found" | "manual">("idle");
+  const [lookupLoading, setLookupLoading] = useState(false);
+
+  const [make, setMake] = useState("Volvo");
+  const [model, setModel] = useState("XC60");
+  const [trim, setTrim] = useState("T8 Recharge AWD");
+  const [year, setYear] = useState(2022);
+  const [mileageKm, setMileageKm] = useState(48000);
+  const [fuel, setFuel] = useState<FuelKey>("plugin_hybrid");
+  const [transmission, setTransmission] = useState<TransmissionKey>("automatic");
+  const [drivetrain, setDrivetrain] = useState<DrivetrainKey>("awd");
+  const [bodyType, setBodyType] = useState<BodyTypeKey>("suv");
+  const [color, setColor] = useState<ColorKey>("grey");
+  const [powerHp, setPowerHp] = useState(340);
+  const [nextInspection, setNextInspection] = useState("08/2027");
+  const [twoSetsOfTires, setTwoSetsOfTires] = useState(true);
+  const [serviceBook, setServiceBook] = useState(true);
+  const [vatDeductible, setVatDeductible] = useState(false);
+
+  const [nordicEquipment, setNordicEquipment] = useState<string[]>([
+    "Webasto / Eberspächer",
+    "Kahdet renkaat vanteineen",
+  ]);
+  const [description, setDescription] = useState("");
+
+  const [selectedPhotos, setSelectedPhotos] = useState<string[]>([
+    "/cars/suv-harbor.jpg",
+    "/cars/interior-nordic.jpg",
+  ]);
+  const [priceEur, setPriceEur] = useState(initialPrice || 38900);
+  const [locationCity, setLocationCity] = useState("Helsinki");
+  const [region, setRegion] = useState("Uusimaa");
+  const [sellerType, setSellerType] = useState<"private" | "dealer">("private");
+  const [sellerName, setSellerName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
+
+  const suggestedPrice = useMemo(() => {
+    const age = Math.max(0, 2026 - year);
+    const base = 54000 - age * 4100 - Math.round(mileageKm / 1000) * 140;
+    const min = Math.max(4500, Math.round((base * 0.92) / 100) * 100);
+    const max = Math.max(min + 2000, Math.round((base * 1.08) / 100) * 100);
+    return { min, max };
+  }, [year, mileageKm]);
+
+  const handleLookup = async () => {
+    if (!plate.trim()) return;
+    setLookupLoading(true);
+    try {
+      const res = await fetch(
+        `/api/plate-lookup?plate=${encodeURIComponent(plate.trim())}`
+      );
+      const data = await res.json();
+      if (data.found) {
+        if (data.make) setMake(data.make);
+        if (data.model) setModel(data.model);
+        if (data.trim) setTrim(data.trim);
+        if (data.year) setYear(data.year);
+        if (data.fuel) setFuel(data.fuel);
+        if (data.transmission) setTransmission(data.transmission);
+        if (data.drivetrain) setDrivetrain(data.drivetrain);
+        if (data.bodyType) setBodyType(data.bodyType);
+        if (data.powerHp) setPowerHp(data.powerHp);
+        if (data.nextInspection) setNextInspection(data.nextInspection);
+        if (data.color) setColor(data.color);
+        if (data.suggestedMinEur && data.suggestedMaxEur) {
+          setPriceEur(
+            Math.round((data.suggestedMinEur + data.suggestedMaxEur) / 2)
+          );
+        }
+        setLookupStatus("found");
+      } else {
+        setLookupStatus("manual");
+      }
+    } catch {
+      setLookupStatus("manual");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const toggleEquipment = (item: string) => {
+    setNordicEquipment((prev) =>
+      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
+    );
+  };
+
+  const togglePresetPhoto = (src: string) => {
+    setSelectedPhotos((prev) =>
+      prev.includes(src) ? prev.filter((p) => p !== src) : [...prev, src]
+    );
+  };
+
+  const handleLocalFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    const urls = files.map((file) => URL.createObjectURL(file));
+    setSelectedPhotos((prev) => [...urls, ...prev].slice(0, 8));
+  };
+
+  const handlePublish = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/cars", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plate: plate || "FIN-2026",
+          make,
+          model,
+          trim,
+          year,
+          mileageKm,
+          fuel,
+          transmission,
+          drivetrain,
+          bodyType,
+          color,
+          powerKw: Math.round(powerHp * 0.735),
+          powerHp,
+          nextInspection,
+          twoSetsOfTires,
+          serviceBook,
+          vatDeductible,
+          nordicEquipment,
+          description:
+            description ||
+            `${make} ${model} ${trim} (${year}), ${mileageKm} km.`,
+          images:
+            selectedPhotos.length > 0
+              ? selectedPhotos
+              : ["/cars/suv-harbor.jpg"],
+          priceEur,
+          locationCity,
+          region,
+          sellerType,
+          sellerName: sellerName || "Autotori Myyjä",
+          phone: phone || "+358 40 555 1234",
+          email: email || "myyja@autotori.fi",
+          highlights: nordicEquipment.slice(0, 4),
+        }),
+      });
+      const json = await res.json();
+      if (json.car?.slug) {
+        setPublishedSlug(json.car.slug);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (publishedSlug) {
+    return (
+      <div className="rounded-3xl border border-spruce/30 bg-surface p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-spruce/15 text-spruce">
+          <CheckCircle2 className="h-8 w-8" />
+        </div>
+        <h2 className="text-2xl font-extrabold text-ink">
+          {dict.sell.publishedTitle}
+        </h2>
+        <p className="text-sm text-muted">{dict.sell.publishedBody}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Link
+            href={`/${locale}/cars/${publishedSlug}`}
+            className="inline-flex items-center gap-2 rounded-xl bg-fjord px-6 py-3 text-sm font-semibold text-white hover:bg-fjord-dark"
+          >
+            {dict.sell.viewListing}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href={`/${locale}/cars`}
+            className="inline-flex items-center rounded-xl border border-hairline bg-canvas px-6 py-3 text-sm font-semibold text-ink hover:bg-subtle"
+          >
+            {dict.nav.buyCars}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Stepper */}
+      <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {dict.sell.steps.map((label, idx) => {
+          const active = idx === step;
+          const done = idx < step;
+          return (
+            <li key={label}>
+              <button
+                type="button"
+                onClick={() => idx <= step && setStep(idx)}
+                className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                  active
+                    ? "border-fjord bg-fjord/5 text-fjord"
+                    : done
+                    ? "border-spruce/30 bg-spruce/5 text-spruce"
+                    : "border-hairline bg-surface text-muted"
+                }`}
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wider tabular-nums">
+                  0{idx + 1}
+                </div>
+                <div className="text-xs sm:text-sm font-semibold truncate mt-0.5">
+                  {label}
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="rounded-2xl border border-hairline bg-surface p-6 sm:p-8 space-y-6">
+        {/* STEP 0: Plate lookup & basics */}
+        {step === 0 && (
+          <div className="space-y-6">
+            <div className="rounded-xl border border-fjord/20 bg-fjord/5 p-4 sm:p-5 space-y-3">
+              <label className="block text-sm font-bold text-ink">
+                {dict.sell.platePrompt}
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="flex items-stretch rounded-xl border border-hairline bg-surface overflow-hidden flex-1 max-w-xs">
+                  <span className="bg-[#003580] px-3 flex items-center text-xs font-bold text-white">
+                    FIN
+                  </span>
+                  <input
+                    type="text"
+                    value={plate}
+                    onChange={(e) => setPlate(e.target.value.toUpperCase())}
+                    placeholder="FIN-2024"
+                    className="w-full px-3.5 py-2.5 font-mono text-base font-bold uppercase tracking-wider text-ink focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLookup}
+                  disabled={lookupLoading}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-fjord px-5 py-2.5 text-sm font-semibold text-white hover:bg-fjord-dark transition-colors"
+                >
+                  <Search className="h-4 w-4" />
+                  {dict.sell.lookupBtn}
+                </button>
+              </div>
+              <p className="text-xs text-muted">{dict.sell.plateHint}</p>
+              {lookupStatus === "found" && (
+                <p className="text-xs font-semibold text-spruce">
+                  ✓ {dict.sell.lookupFound}
+                </p>
+              )}
+              {lookupStatus === "manual" && (
+                <p className="text-xs font-medium text-copper">
+                  {dict.sell.lookupManual}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.filters.make}
+                </label>
+                <select
+                  value={make}
+                  onChange={(e) => {
+                    const nextMake = e.target.value;
+                    setMake(nextMake);
+                    setModel((MAKES_AND_MODELS[nextMake] ?? [""])[0]);
+                  }}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
+                >
+                  {Object.keys(MAKES_AND_MODELS).map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.filters.model}
+                </label>
+                <input
+                  type="text"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  Trim / Malliversio
+                </label>
+                <input
+                  type="text"
+                  value={trim}
+                  onChange={(e) => setTrim(e.target.value)}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.detail.specs.year}
+                </label>
+                <input
+                  type="number"
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.detail.specs.mileage}
+                </label>
+                <input
+                  type="number"
+                  step={1000}
+                  value={mileageKm}
+                  onChange={(e) => setMileageKm(Number(e.target.value))}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.filters.bodyType}
+                </label>
+                <select
+                  value={bodyType}
+                  onChange={(e) => setBodyType(e.target.value as BodyTypeKey)}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                >
+                  {BODY_TYPE_KEYS.map((b) => (
+                    <option key={b} value={b}>
+                      {dict.enums.bodyType[b]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 1: Tech & Condition */}
+        {step === 1 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.filters.fuel}
+              </label>
+              <select
+                value={fuel}
+                onChange={(e) => setFuel(e.target.value as FuelKey)}
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              >
+                {FUEL_KEYS.map((f) => (
+                  <option key={f} value={f}>
+                    {dict.enums.fuel[f]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.filters.transmission}
+              </label>
+              <select
+                value={transmission}
+                onChange={(e) =>
+                  setTransmission(e.target.value as TransmissionKey)
+                }
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              >
+                {TRANSMISSION_KEYS.map((t) => (
+                  <option key={t} value={t}>
+                    {dict.enums.transmission[t]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.filters.drivetrain}
+              </label>
+              <select
+                value={drivetrain}
+                onChange={(e) => setDrivetrain(e.target.value as DrivetrainKey)}
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              >
+                {DRIVETRAIN_KEYS.map((d) => (
+                  <option key={d} value={d}>
+                    {dict.enums.drivetrain[d]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.filters.color}
+              </label>
+              <select
+                value={color}
+                onChange={(e) => setColor(e.target.value as ColorKey)}
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              >
+                {COLOR_KEYS.map((c) => (
+                  <option key={c} value={c}>
+                    {dict.enums.color[c]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.detail.specs.power} (hv)
+              </label>
+              <input
+                type="number"
+                value={powerHp}
+                onChange={(e) => setPowerHp(Number(e.target.value))}
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.detail.specs.nextInspection}
+              </label>
+              <input
+                type="text"
+                value={nextInspection}
+                onChange={(e) => setNextInspection(e.target.value)}
+                placeholder="06/2027"
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+              />
+            </div>
+
+            <div className="sm:col-span-3 flex flex-wrap gap-5 pt-2">
+              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={twoSetsOfTires}
+                  onChange={(e) => setTwoSetsOfTires(e.target.checked)}
+                  className="h-4 w-4 accent-fjord"
+                />
+                {dict.filters.twoSetsOfTires}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={serviceBook}
+                  onChange={(e) => setServiceBook(e.target.checked)}
+                  className="h-4 w-4 accent-fjord"
+                />
+                {dict.detail.specs.serviceBook}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={vatDeductible}
+                  onChange={(e) => setVatDeductible(e.target.checked)}
+                  className="h-4 w-4 accent-fjord"
+                />
+                {dict.filters.vatDeductible}
+              </label>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: Equipment & Description */}
+        {step === 2 && (
+          <div className="space-y-5">
+            <div>
+              <h3 className="text-sm font-bold text-ink mb-3">
+                {dict.detail.equipmentGroups.nordic}
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {NORDIC_OPTIONS.map((item) => {
+                  const checked = nordicEquipment.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => toggleEquipment(item)}
+                      className={`rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition-colors ${
+                        checked
+                          ? "border-fjord bg-fjord/10 text-fjord"
+                          : "border-hairline bg-canvas text-ink/80"
+                      }`}
+                    >
+                      {checked ? "✓ " : ""}
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-ink mb-2">
+                {dict.detail.descriptionTitle}
+              </label>
+              <textarea
+                rows={5}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Kerro auton historiasta, huolloista ja renkaiden kunnosta..."
+                className="w-full rounded-xl border border-hairline bg-canvas px-4 py-3 text-sm focus:border-fjord focus:bg-surface focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3: Photos & Pricing */}
+        {step === 3 && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center rounded-xl border border-spruce/25 bg-spruce/5 p-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-spruce flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {dict.sell.marketGuide}
+                </div>
+                <div className="text-xl font-extrabold text-ink tabular-nums mt-1">
+                  {formatEur(suggestedPrice.min, locale)} –{" "}
+                  {formatEur(suggestedPrice.max, locale)}
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.filters.priceRange}
+                </label>
+                <input
+                  type="number"
+                  step={100}
+                  value={priceEur}
+                  onChange={(e) => setPriceEur(Number(e.target.value))}
+                  className="w-full rounded-xl border border-hairline bg-surface px-4 py-2.5 text-lg font-bold text-fjord tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-ink">
+                  {dict.sell.selectPresetPhotos}
+                </h3>
+                <label className="inline-flex items-center gap-2 rounded-xl border border-hairline bg-canvas px-3.5 py-2 text-xs font-semibold text-ink cursor-pointer hover:border-fjord">
+                  <Upload className="h-3.5 w-3.5 text-fjord" />
+                  {dict.sell.uploadPhotos}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleLocalFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                {PRESET_PHOTOS.map((src) => {
+                  const selected = selectedPhotos.includes(src);
+                  return (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => togglePresetPhoto(src)}
+                      className={`relative aspect-[16/10] overflow-hidden rounded-xl border-2 transition-all ${
+                        selected
+                          ? "border-fjord ring-2 ring-fjord/25"
+                          : "border-transparent opacity-70 hover:opacity-100"
+                      }`}
+                    >
+                      <Image
+                        src={src}
+                        alt="Sample vehicle"
+                        fill
+                        sizes="180px"
+                        className="object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-hairline pt-5">
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.filters.sellerType}
+                </label>
+                <select
+                  value={sellerType}
+                  onChange={(e) =>
+                    setSellerType(e.target.value as "private" | "dealer")
+                  }
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                >
+                  <option value="private">{dict.filters.private}</option>
+                  <option value="dealer">{dict.filters.dealer}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  Kaupunki / City
+                </label>
+                <input
+                  type="text"
+                  value={locationCity}
+                  onChange={(e) => setLocationCity(e.target.value)}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.filters.region}
+                </label>
+                <select
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                >
+                  {FINNISH_REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <input
+                type="text"
+                value={sellerName}
+                onChange={(e) => setSellerName(e.target.value)}
+                placeholder={dict.detail.contact.namePlaceholder}
+                className="rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              />
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={dict.detail.contact.phonePlaceholder}
+                className="rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={dict.detail.contact.emailPlaceholder}
+                className="rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4: Preview & Publish */}
+        {step === 4 && (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <div className="md:col-span-5 relative aspect-[16/10] overflow-hidden rounded-2xl border border-hairline bg-subtle">
+              <Image
+                src={selectedPhotos[0] || "/cars/suv-harbor.jpg"}
+                alt={`${make} ${model}`}
+                fill
+                sizes="400px"
+                className="object-cover"
+              />
+            </div>
+            <div className="md:col-span-7 space-y-3">
+              <span className="fin-plate">
+                <span className="fin-plate-band">FIN</span>
+                <span className="fin-plate-code">{plate || "FIN-2026"}</span>
+              </span>
+              <h3 className="text-2xl font-extrabold text-ink">
+                {make} {model} {trim}
+              </h3>
+              <div className="text-2xl font-extrabold text-fjord tabular-nums">
+                {formatEur(priceEur, locale)}
+              </div>
+              <p className="text-sm text-muted">
+                {year} · {mileageKm.toLocaleString()} km ·{" "}
+                {dict.enums.fuel[fuel]} · {dict.enums.transmission[transmission]} ·{" "}
+                {locationCity}, {region}
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {nordicEquipment.map((eq) => (
+                  <span
+                    key={eq}
+                    className="rounded-lg bg-subtle px-2.5 py-1 text-xs font-medium text-ink"
+                  >
+                    {eq}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Wizard Navigation */}
+        <div className="flex items-center justify-between border-t border-hairline pt-5">
+          <button
+            type="button"
+            disabled={step === 0}
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink disabled:opacity-40"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {dict.sell.prevStep}
+          </button>
+
+          {step < 4 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => Math.min(4, s + 1))}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-fjord px-5 py-2.5 text-sm font-semibold text-white hover:bg-fjord-dark"
+            >
+              {dict.sell.nextStep}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handlePublish}
+              className="inline-flex items-center gap-2 rounded-xl bg-copper px-6 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
+            >
+              {submitting ? dict.sell.publishing : dict.sell.publishBtn}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

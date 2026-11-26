@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #f7f8f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef1ee;
+  --ink-primary: #101a1d;
+  --ink-muted: #536266;
+  --brand-fjord: #0f4c5c;
+  --brand-fjord-dark: #0a3540;
+  --brand-spruce: #1b6b52;
+  --brand-copper: #c86432;
+  --border-hairline: #dfe4e0;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-ink: var(--ink-primary);
+  --color-muted: var(--ink-muted);
+  --color-fjord: var(--brand-fjord);
+  --color-fjord-dark: var(--brand-fjord-dark);
+  --color-spruce: var(--brand-spruce);
+  --color-copper: var(--brand-copper);
+  --color-hairline: var(--border-hairline);
+  --font-sans: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom crisp Finnish license plate badge styling */
+.fin-plate {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.fin-plate-band {
+  background: #003580;
+  color: #ffffff;
+  font-size: 9px;
+  padding: 3px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.fin-plate-code {
+  padding: 3px 7px;
+  font-size: 11px;
+  color: #101a1d;
+  display: flex;
+  align-items: center;
 }
