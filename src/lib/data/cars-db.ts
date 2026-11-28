@@ -1,5 +1,10 @@
 import "server-only";
-import type { Prisma, CarListing as PrismaCarListing } from "@prisma/client";
+import {
+  ListingStatus,
+  UserRole,
+  type Prisma,
+  type CarListing as PrismaCarListing,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type {
   BodyTypeKey,
@@ -9,6 +14,7 @@ import type {
   DrivetrainKey,
   EquipmentGroups,
   FuelKey,
+  ListingStatusKey,
   SearchFilters,
   SellerTypeKey,
   TransmissionKey,
@@ -55,6 +61,7 @@ function mapDbCarToListing(row: PrismaCarListing): CarListing {
     region: row.region,
     sellerType: row.sellerType as SellerTypeKey,
     sellerName: row.sellerName,
+    ownerId: row.ownerId ?? undefined,
     dealerId: row.dealerId ?? undefined,
     dealerRating: row.dealerRating ?? undefined,
     dealerYId: row.dealerYId ?? undefined,
@@ -63,6 +70,9 @@ function mapDbCarToListing(row: PrismaCarListing): CarListing {
     images: row.images,
     featured: row.featured,
     badge: (row.badge ?? undefined) as CarListing["badge"],
+    status: row.status as ListingStatusKey,
+    moderationNote: row.moderationNote,
+    reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     highlights: row.highlightsJson as CarListing["highlights"],
     equipment: row.equipmentJson as unknown as EquipmentGroups,
@@ -72,6 +82,7 @@ function mapDbCarToListing(row: PrismaCarListing): CarListing {
 
 export async function getAllCarsFromDb(): Promise<CarListing[]> {
   const rows = await prisma.carListing.findMany({
+    where: { status: ListingStatus.APPROVED },
     orderBy: { createdAt: "desc" },
   });
   return rows.map(mapDbCarToListing);
@@ -80,7 +91,9 @@ export async function getAllCarsFromDb(): Promise<CarListing[]> {
 export async function queryCarsFromDb(
   filters: SearchFilters
 ): Promise<CarListing[]> {
-  const where: Prisma.CarListingWhereInput = {};
+  const where: Prisma.CarListingWhereInput = {
+    status: ListingStatus.APPROVED,
+  };
 
   const query = filters.q?.trim();
   if (query) {
@@ -165,20 +178,31 @@ export async function queryCarsFromDb(
 }
 
 export async function getCarBySlugFromDb(
-  slug: string
+  slug: string,
+  viewer?: { userId?: string; isAdmin?: boolean }
 ): Promise<CarListing | undefined> {
   const row = await prisma.carListing.findFirst({
     where: {
       OR: [{ slug }, { id: slug }],
     },
   });
-  return row ? mapDbCarToListing(row) : undefined;
+  if (!row) return undefined;
+
+  if (row.status !== ListingStatus.APPROVED) {
+    const canViewUnapproved =
+      Boolean(viewer?.isAdmin) ||
+      Boolean(viewer?.userId && row.ownerId === viewer.userId);
+    if (!canViewUnapproved) return undefined;
+  }
+
+  return mapDbCarToListing(row);
 }
 
 export async function getCarsByIdsFromDb(ids: string[]): Promise<CarListing[]> {
   if (ids.length === 0) return [];
   const rows = await prisma.carListing.findMany({
     where: {
+      status: ListingStatus.APPROVED,
       OR: [{ id: { in: ids } }, { slug: { in: ids } }],
     },
     orderBy: { createdAt: "desc" },
@@ -193,6 +217,7 @@ export async function getSimilarCarsFromDb(
   const candidates = await prisma.carListing.findMany({
     where: {
       id: { not: car.id },
+      status: ListingStatus.APPROVED,
       OR: [
         { make: car.make },
         { fuel: car.fuel },
@@ -329,6 +354,7 @@ export async function createCarInDb(input: CreateCarInput): Promise<CarListing> 
           : ["/cars/suv-harbor.jpg", "/cars/interior-nordic.jpg"],
       featured: false,
       badge: "new",
+      status: ListingStatus.PENDING,
       highlightsJson: {
         fi:
           input.highlights && input.highlights.length > 0
@@ -420,7 +446,11 @@ export async function getDealersFromDb(
     where: region ? { region } : undefined,
     include: {
       _count: {
-        select: { cars: true },
+        select: {
+          cars: {
+            where: { status: ListingStatus.APPROVED },
+          },
+        },
       },
     },
     orderBy: { rating: "desc" },
@@ -541,6 +571,7 @@ export async function computeValuationWithDb(params: {
 }) {
   const comparables = await prisma.carListing.findMany({
     where: {
+      status: ListingStatus.APPROVED,
       make: { equals: params.make, mode: "insensitive" },
     },
     select: {
@@ -741,10 +772,206 @@ export async function getDashboardDataForUser(userId: string) {
     inquiries,
     stats: {
       totalListings: cars.length,
+      approvedListingsCount: cars.filter((c) => c.status === "APPROVED").length,
+      pendingListingsCount: cars.filter((c) => c.status === "PENDING").length,
       totalValueEur: cars.reduce((sum, c) => sum + c.priceEur, 0),
       inquiriesCount: inquiries.length,
       unreadInquiriesCount: inquiries.filter((i) => !i.isRead).length,
       vatDeductibleCount: cars.filter((c) => c.vatDeductible).length,
     },
   };
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  role: UserRole;
+  city: string | null;
+  region: string | null;
+  companyName: string | null;
+  businessId: string | null;
+  verified: boolean;
+  listingsCount: number;
+  createdAt: string;
+}
+
+export async function getAdminOverviewFromDb() {
+  const [carRows, userRows, dealerRows, inquiryRows] = await Promise.all([
+    prisma.carListing.findMany({
+      include: {
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            companyName: true,
+          },
+        },
+      },
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    }),
+    prisma.user.findMany({
+      include: {
+        _count: { select: { cars: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.dealer.findMany({
+      include: {
+        _count: { select: { cars: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.inquiry.findMany({
+      include: {
+        car: {
+          select: { slug: true, make: true, model: true, year: true, sellerName: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+    }),
+  ]);
+
+  const listings = carRows.map((row) => ({
+    ...mapDbCarToListing(row),
+    ownerAccount: row.owner
+      ? {
+          id: row.owner.id,
+          name: row.owner.name,
+          email: row.owner.email,
+          role: row.owner.role,
+          companyName: row.owner.companyName,
+        }
+      : null,
+  }));
+
+  const users: AdminUserItem[] = userRows.map((u) => ({
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    phone: u.phone,
+    role: u.role,
+    city: u.city,
+    region: u.region,
+    companyName: u.companyName,
+    businessId: u.businessId,
+    verified: u.verified,
+    listingsCount: u._count.cars,
+    createdAt: u.createdAt.toISOString(),
+  }));
+
+  const dealers = dealerRows.map((d) => ({
+    id: d.id,
+    name: d.name,
+    city: d.city,
+    region: d.region,
+    yId: d.yId,
+    rating: d.rating,
+    verified: d.verified,
+    phone: d.phone,
+    email: d.email,
+    listingsCount: d._count.cars,
+  }));
+
+  const inquiries = inquiryRows.map((inq) => ({
+    id: inq.id,
+    carId: inq.carId,
+    carSlug: inq.car.slug,
+    carTitle: `${inq.car.make} ${inq.car.model} (${inq.car.year})`,
+    sellerName: inq.car.sellerName,
+    type: inq.type,
+    buyerName: inq.buyerName,
+    buyerEmail: inq.buyerEmail,
+    buyerPhone: inq.buyerPhone,
+    tradeInPlate: inq.tradeInPlate,
+    message: inq.message,
+    isRead: inq.isRead,
+    createdAt: inq.createdAt.toISOString(),
+  }));
+
+  return {
+    stats: {
+      pendingCount: listings.filter((c) => c.status === "PENDING").length,
+      approvedCount: listings.filter((c) => c.status === "APPROVED").length,
+      rejectedCount: listings.filter((c) => c.status === "REJECTED").length,
+      totalListingsCount: listings.length,
+      totalUsersCount: users.length,
+      normalSellersCount: users.filter((u) => u.role === "NORMAL_SELLER").length,
+      companiesCount: users.filter((u) => u.role === "COMPANY").length,
+      dealersCount: dealers.length,
+      inquiriesCount: inquiries.length,
+      totalApprovedMarketValueEur: listings
+        .filter((c) => c.status === "APPROVED")
+        .reduce((sum, c) => sum + c.priceEur, 0),
+    },
+    listings,
+    users,
+    dealers,
+    inquiries,
+  };
+}
+
+export async function moderateCarInDb(
+  idOrSlug: string,
+  adminId: string,
+  patch: {
+    status?: ListingStatusKey;
+    moderationNote?: string | null;
+    featured?: boolean;
+    badge?: string | null;
+  }
+): Promise<CarListing | null> {
+  const existing = await prisma.carListing.findFirst({
+    where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
+  });
+  if (!existing) return null;
+
+  const updated = await prisma.carListing.update({
+    where: { id: existing.id },
+    data: {
+      ...(patch.status !== undefined
+        ? {
+            status: patch.status as ListingStatus,
+            reviewedAt: new Date(),
+            reviewedById: adminId,
+          }
+        : {}),
+      ...(patch.moderationNote !== undefined
+        ? { moderationNote: patch.moderationNote }
+        : {}),
+      ...(patch.featured !== undefined ? { featured: patch.featured } : {}),
+      ...(patch.badge !== undefined ? { badge: patch.badge } : {}),
+    },
+  });
+
+  return mapDbCarToListing(updated);
+}
+
+export async function adminUpdateUserInDb(
+  userId: string,
+  patch: {
+    verified?: boolean;
+    role?: UserRole;
+  }
+) {
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      ...(patch.verified !== undefined ? { verified: patch.verified } : {}),
+      ...(patch.role !== undefined ? { role: patch.role } : {}),
+    },
+  });
+
+  if (updated.dealerId && patch.verified !== undefined) {
+    await prisma.dealer.update({
+      where: { id: updated.dealerId },
+      data: { verified: patch.verified },
+    });
+  }
+
+  return updated;
 }

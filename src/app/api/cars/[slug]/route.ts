@@ -12,7 +12,11 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const car = await getCarBySlugFromDb(slug);
+  const user = await getSessionUser();
+  const car = await getCarBySlugFromDb(slug, {
+    userId: user?.id,
+    isAdmin: user?.role === "ADMIN",
+  });
   if (!car) {
     return NextResponse.json({ error: "Vehicle not found" }, { status: 404 });
   }

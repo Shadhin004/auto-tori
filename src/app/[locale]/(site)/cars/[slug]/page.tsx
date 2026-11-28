@@ -14,6 +14,7 @@ import {
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { formatEur, formatNumber, getDictionary } from "@/lib/i18n";
 import { getCarBySlugFromDb, getSimilarCarsFromDb } from "@/lib/data/cars-db";
+import { getSessionUser } from "@/lib/auth";
 import {
   buildBreadcrumbJsonLd,
   buildVehicleJsonLd,
@@ -34,7 +35,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, slug } = await params;
   const safeLocale: Locale = hasLocale(locale) ? locale : "fi";
-  const car = await getCarBySlugFromDb(slug);
+  const sessionUser = await getSessionUser();
+  const car = await getCarBySlugFromDb(slug, {
+    userId: sessionUser?.id,
+    isAdmin: sessionUser?.role === "ADMIN",
+  });
   if (!car) {
     return { title: "Not found" };
   }
@@ -68,7 +73,11 @@ export default async function CarDetailPage({
   const { locale, slug } = await params;
   if (!hasLocale(locale)) notFound();
 
-  const car = await getCarBySlugFromDb(slug);
+  const sessionUser = await getSessionUser();
+  const car = await getCarBySlugFromDb(slug, {
+    userId: sessionUser?.id,
+    isAdmin: sessionUser?.role === "ADMIN",
+  });
   if (!car) notFound();
 
   const dict = getDictionary(locale);
@@ -185,6 +194,34 @@ export default async function CarDetailPage({
 
         <CarDetailActions carId={car.id} dict={dict} />
       </div>
+
+      {/* Moderation Status Banner for Unapproved Previews (Owner / Admin only) */}
+      {car.status && car.status !== "APPROVED" && (
+        <div
+          className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            car.status === "REJECTED"
+              ? "border-copper/40 bg-copper/10 text-copper"
+              : "border-amber-500/40 bg-amber-500/10 text-amber-900"
+          }`}
+        >
+          <div className="space-y-0.5 text-sm">
+            <div className="font-bold">
+              {dict.listingStatus[car.status]}
+            </div>
+            {car.moderationNote && (
+              <p className="text-xs opacity-90">{car.moderationNote}</p>
+            )}
+          </div>
+          {sessionUser?.role === "ADMIN" && (
+            <Link
+              href={`/${locale}/admin`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-obsidian px-4 py-2 text-xs font-bold text-white hover:bg-fjord transition-colors"
+            >
+              {dict.admin.openAdminPanel}
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Main 12-col Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

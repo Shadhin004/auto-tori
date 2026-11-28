@@ -292,8 +292,15 @@ export function UserDashboardClient({
       </div>
 
       {isAdmin && (
-        <div className="rounded-2xl border border-fjord/25 bg-fjord/5 p-4 text-sm text-ink">
-          {dict.dashboard.adminNotice}
+        <div className="rounded-2xl border border-fjord/25 bg-fjord/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-ink">
+          <span>{dict.dashboard.adminNotice}</span>
+          <Link
+            href={`/${locale}/admin`}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-obsidian px-4 py-2 text-xs font-bold text-white hover:bg-fjord transition-colors"
+          >
+            <ShieldCheck className="h-4 w-4 text-sky-400" />
+            {dict.admin.openAdminPanel}
+          </Link>
         </div>
       )}
 
@@ -417,10 +424,21 @@ export function UserDashboardClient({
                       />
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="fin-plate">
                           <span className="fin-plate-band">FIN</span>
                           <span className="fin-plate-code">{car.plate}</span>
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            (car.status ?? "APPROVED") === "APPROVED"
+                              ? "bg-spruce/15 text-spruce"
+                              : car.status === "REJECTED"
+                              ? "bg-copper/15 text-copper"
+                              : "bg-amber-500/15 text-amber-700"
+                          }`}
+                        >
+                          {dict.listingStatus[car.status ?? "APPROVED"]}
                         </span>
                         <span className="text-xs font-medium text-muted">
                           {car.year} · {formatNumber(car.mileageKm, locale)} km
@@ -436,6 +454,11 @@ export function UserDashboardClient({
                           : ""}{" "}
                         · {car.locationCity}
                       </p>
+                      {car.status === "REJECTED" && car.moderationNote && (
+                        <p className="text-xs font-medium text-copper">
+                          {car.moderationNote}
+                        </p>
+                      )}
                     </div>
                   </div>
 

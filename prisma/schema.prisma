@@ -13,6 +13,12 @@ enum UserRole {
   ADMIN
 }
 
+enum ListingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id             String       @id @default(cuid())
   email          String       @unique
@@ -110,8 +116,12 @@ model CarListing {
   phone            String
   email            String
   images           String[]
-  featured         Boolean   @default(false)
+  featured         Boolean       @default(false)
   badge            String?
+  status           ListingStatus @default(PENDING)
+  moderationNote   String?
+  reviewedAt       DateTime?
+  reviewedById     String?
   highlightsJson   Json
   equipmentJson    Json
   descriptionJson  Json
@@ -128,6 +138,7 @@ model CarListing {
   @@index([mileageKm])
   @@index([engineSizeLiters])
   @@index([ownerId])
+  @@index([status])
   @@index([createdAt])
 }
 

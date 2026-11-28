@@ -77,7 +77,11 @@ export function AuthForm({
           ? dict.toasts.loginSuccess
           : dict.toasts.registerSuccess
       );
-      router.push(`/${locale}/dashboard`);
+      router.push(
+        data.user?.role === "ADMIN"
+          ? `/${locale}/admin`
+          : `/${locale}/dashboard`
+      );
       router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : dict.toasts.genericError;
@@ -99,12 +103,16 @@ export function AuthForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: demoEmail, password: demoPassword }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || dict.toasts.genericError);
       }
       toast.success(dict.toasts.loginSuccess);
-      router.push(`/${locale}/dashboard`);
+      router.push(
+        data.user?.role === "ADMIN"
+          ? `/${locale}/admin`
+          : `/${locale}/dashboard`
+      );
       router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : dict.toasts.genericError;

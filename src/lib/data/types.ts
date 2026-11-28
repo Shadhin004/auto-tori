@@ -19,6 +19,8 @@ export type BodyTypeKey =
 
 export type SellerTypeKey = "dealer" | "private";
 
+export type ListingStatusKey = "PENDING" | "APPROVED" | "REJECTED";
+
 export type ColorKey =
   | "black"
   | "white"
@@ -98,6 +100,7 @@ export interface CarListing {
   region: string;
   sellerType: SellerTypeKey;
   sellerName: string;
+  ownerId?: string;
   dealerId?: string;
   dealerRating?: number;
   dealerYId?: string;
@@ -106,6 +109,9 @@ export interface CarListing {
   images: string[];
   featured: boolean;
   badge?: "verified" | "new" | "price_drop" | "nordic_pack";
+  status?: ListingStatusKey;
+  moderationNote?: string | null;
+  reviewedAt?: string | null;
   createdAt: string;
   highlights: Record<"fi" | "sv" | "en", string[]>;
   equipment: EquipmentGroups;
