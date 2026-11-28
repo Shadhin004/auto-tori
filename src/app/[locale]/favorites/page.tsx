@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
-import { getAllCars } from "@/lib/data/cars";
+import { getAllCarsFromDb } from "@/lib/data/cars-db";
 import { createPageMetadata } from "@/lib/seo";
 import { FavoritesClient } from "@/components/FavoritesClient";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -32,7 +34,7 @@ export default async function FavoritesPage({
   const { locale } = await params;
   if (!hasLocale(locale)) notFound();
   const dict = getDictionary(locale);
-  const allCars = getAllCars();
+  const allCars = await getAllCarsFromDb();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">

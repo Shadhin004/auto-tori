@@ -109,7 +109,7 @@ export const DEALERS: Dealer[] = [
   },
 ];
 
-const INITIAL_CARS: CarListing[] = [
+export const INITIAL_CARS: CarListing[] = [
   {
     id: "car-1",
     slug: "volvo-xc60-t8-recharge-awd-2023-helsinki",
@@ -125,6 +125,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "awd",
     bodyType: "suv",
+    engineSizeLiters: 2.0,
     powerKw: 335,
     powerHp: 455,
     batteryKwh: 18.8,
@@ -252,6 +253,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "awd",
     bodyType: "wagon",
+    engineSizeLiters: 2.0,
     powerKw: 220,
     powerHp: 299,
     batteryKwh: 17.9,
@@ -379,6 +381,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "awd",
     bodyType: "sedan",
+    engineSizeLiters: 2.0,
     powerKw: 225,
     powerHp: 306,
     batteryKwh: 13.5,
@@ -439,6 +442,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "awd",
     bodyType: "suv",
+    engineSizeLiters: 2.5,
     powerKw: 163,
     powerHp: 222,
     co2Gkm: 128,
@@ -628,6 +632,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "fwd",
     bodyType: "wagon",
+    engineSizeLiters: 2.0,
     powerKw: 110,
     powerHp: 150,
     co2Gkm: 119,
@@ -689,6 +694,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "fwd",
     bodyType: "hatchback",
+    engineSizeLiters: 1.5,
     powerKw: 110,
     powerHp: 150,
     co2Gkm: 127,
@@ -747,6 +753,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "manual",
     drivetrain: "fwd",
     bodyType: "van",
+    engineSizeLiters: 2.0,
     powerKw: 100,
     powerHp: 136,
     co2Gkm: 184,
@@ -936,6 +943,7 @@ const INITIAL_CARS: CarListing[] = [
     transmission: "automatic",
     drivetrain: "fwd",
     bodyType: "wagon",
+    engineSizeLiters: 2.0,
     powerKw: 145,
     powerHp: 197,
     co2Gkm: 152,
@@ -1055,6 +1063,18 @@ export function searchCars(filters: SearchFilters): CarListing[] {
     if (filters.maxMileage !== undefined && car.mileageKm > filters.maxMileage) {
       return false;
     }
+    if (
+      filters.minEngineSize !== undefined &&
+      (car.engineSizeLiters === undefined || car.engineSizeLiters < filters.minEngineSize)
+    ) {
+      return false;
+    }
+    if (
+      filters.maxEngineSize !== undefined &&
+      (car.engineSizeLiters === undefined || car.engineSizeLiters > filters.maxEngineSize)
+    ) {
+      return false;
+    }
     if (filters.fuel && car.fuel !== filters.fuel) {
       return false;
     }
@@ -1133,6 +1153,8 @@ export function parseSearchParamsToFilters(
     maxYear: num("maxYear"),
     minMileage: num("minMileage"),
     maxMileage: num("maxMileage"),
+    minEngineSize: num("minEngineSize"),
+    maxEngineSize: num("maxEngineSize"),
     fuel: str("fuel") as FuelKey | undefined,
     transmission: str("transmission") as TransmissionKey | undefined,
     drivetrain: str("drivetrain") as DrivetrainKey | undefined,
@@ -1157,6 +1179,8 @@ export function filtersToQueryString(filters: SearchFilters): string {
   if (filters.maxYear !== undefined) params.set("maxYear", String(filters.maxYear));
   if (filters.minMileage !== undefined) params.set("minMileage", String(filters.minMileage));
   if (filters.maxMileage !== undefined) params.set("maxMileage", String(filters.maxMileage));
+  if (filters.minEngineSize !== undefined) params.set("minEngineSize", String(filters.minEngineSize));
+  if (filters.maxEngineSize !== undefined) params.set("maxEngineSize", String(filters.maxEngineSize));
   if (filters.fuel) params.set("fuel", filters.fuel);
   if (filters.transmission) params.set("transmission", filters.transmission);
   if (filters.drivetrain) params.set("drivetrain", filters.drivetrain);
@@ -1181,6 +1205,7 @@ export interface PlateLookupResult {
   transmission?: TransmissionKey;
   drivetrain?: DrivetrainKey;
   bodyType?: BodyTypeKey;
+  engineSizeLiters?: number;
   powerKw?: number;
   powerHp?: number;
   co2Gkm?: number;
@@ -1190,7 +1215,7 @@ export interface PlateLookupResult {
   suggestedMaxEur?: number;
 }
 
-const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plate">> = {
+export const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plate">> = {
   "FIN-2024": {
     make: "Volvo",
     model: "XC60",
@@ -1200,6 +1225,7 @@ const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plate">> = 
     transmission: "automatic",
     drivetrain: "awd",
     bodyType: "suv",
+    engineSizeLiters: 2.0,
     powerKw: 335,
     powerHp: 455,
     co2Gkm: 24,

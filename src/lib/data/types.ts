@@ -74,6 +74,7 @@ export interface CarListing {
   transmission: TransmissionKey;
   drivetrain: DrivetrainKey;
   bodyType: BodyTypeKey;
+  engineSizeLiters?: number;
   powerKw: number;
   powerHp: number;
   batteryKwh?: number;
@@ -121,6 +122,8 @@ export interface SearchFilters {
   maxYear?: number;
   minMileage?: number;
   maxMileage?: number;
+  minEngineSize?: number;
+  maxEngineSize?: number;
   fuel?: FuelKey;
   transmission?: TransmissionKey;
   drivetrain?: DrivetrainKey;
@@ -192,3 +195,5 @@ export const COLOR_KEYS: ColorKey[] = [
   "red",
   "copper",
 ];
+
+export const ENGINE_SIZE_OPTIONS = [1.0, 1.4, 1.5, 1.6, 2.0, 2.5, 3.0, 4.0] as const;

@@ -34,10 +34,45 @@ A modern, SSR-first Finnish car marketplace built with **Next.js 16 (App Router)
 ## Tech Stack
 
 - **Framework**: Next.js 16.4.6 (App Router, Turbopack)
+- **Database & ORM**: PostgreSQL + Prisma (`prisma` & `@prisma/client` v6)
 - **Language**: TypeScript 5, React 19
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/turbopack`)
 - **Typography**: `Plus Jakarta Sans`, `Inter`, `JetBrains Mono` via `next/font/google`
 - **Icons**: `lucide-react`
+
+---
+
+## Backend APIs & Database Setup
+
+```bash
+# 1. Configure DATABASE_URL in .env (see .env.example)
+cp .env.example .env
+
+# 2. Install dependencies, push Prisma schema, and seed PostgreSQL
+npm install
+npx prisma generate
+npm run db:push
+npm run db:seed
+```
+
+### Available REST Endpoints
+- `GET /api/health` — PostgreSQL health check & record counts
+- `POST /api/auth/register` — Register `NORMAL_SELLER` or `COMPANY` account (with Business ID / Y-tunnus linking)
+- `POST /api/auth/login` & `POST /api/auth/logout` — Signed HTTP-only session cookie authentication
+- `GET | PATCH /api/auth/me` — Fetch & update current user or company dealership profile
+- `GET /api/dashboard` — Authenticated user listings, incoming inquiries, unread count & stats
+- `GET /api/cars` — Filtered & sorted vehicle search (`make`, `model`, `minPrice`, `maxPrice`, `minYear`, `maxMileage`, `minEngineSize`, `maxEngineSize`, `fuel`, `bodyType`, `transmission`, `drivetrain`, `region`, `sellerType`, `color`, `vatDeductible`, `twoSetsOfTires`, `sort`)
+- `POST /api/cars` — Create a new vehicle listing in PostgreSQL (attaches owner/company when signed in)
+- `GET | PATCH | DELETE /api/cars/[slug]` — Fetch, update, or remove a single listing (owner-protected)
+- `GET /api/dealers` — List verified Finnish dealerships (`?region=`)
+- `GET /api/plate-lookup?plate=FIN-2024` — Lookup vehicle specs from `PlateRegistry` / listings
+- `GET | POST | PATCH /api/inquiries` — Persist buyer messages/test-drives and mark inquiries as read
+- `POST /api/valuation` — Compute Finnish market & trade-in valuation with DB comparables
+
+### Demo Accounts (Seeded)
+- **Normal Seller:** `mikko.halonen@autotori.fi` / `autotori123`
+- **Company (`Pohjolan Auto Oy`):** `myynti@pohjolanauto.fi` / `autotori123`
+- **Admin:** `admin@autotori.fi` / `admin1234`
 
 ---
 
@@ -71,12 +106,20 @@ src/
 │   ├── sitemap.ts               # Localized XML sitemap
 │   ├── globals.css              # Nordic theme tokens & utility styles
 │   ├── api/
-│   │   ├── cars/route.ts        # GET search & POST new listing
-│   │   └── plate-lookup/route.ts# Simulated Finnish plate lookup
+│   │   ├── auth/                # login, logout, register, me
+│   │   ├── cars/                # search, create, [slug] CRUD
+│   │   ├── dashboard/           # user dashboard stats & leads
+│   │   ├── dealers/             # verified dealers endpoint
+│   │   ├── health/              # DB health check
+│   │   ├── inquiries/           # buyer inquiries & read status
+│   │   ├── plate-lookup/        # Finnish plate registry lookup
+│   │   └── valuation/           # market valuation API
 │   └── [locale]/                # fi | sv | en localized routes
 │       ├── layout.tsx
 │       ├── page.tsx             # Marketplace homepage
 │       ├── cars/                # SSR search & car detail pages
+│       ├── dashboard/           # Seller & Company dashboard
+│       ├── login/ & register/   # Authentication pages
 │       ├── sell/                # 5-step sell car wizard
 │       ├── valuation/           # Market valuation calculator
 │       ├── dealers/             # Verified Finnish dealerships
@@ -84,7 +127,9 @@ src/
 │       └── compare/             # Side-by-side comparison
 ├── components/                  # Interactive UI components
 └── lib/
-    ├── data/                    # Types, vehicles, dealers & search engine
+    ├── auth.ts                  # scrypt hashing & HMAC cookie session
+    ├── prisma.ts                # PrismaClient singleton
+    ├── data/                    # Types, seed data & Prisma DB queries
     ├── i18n/                    # FI, SV, EN dictionaries & formatters
     └── seo.ts                   # Metadata & JSON-LD schema builders
 ```

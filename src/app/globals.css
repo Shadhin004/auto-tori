@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f7f8f6;
+  --bg-canvas: #f4f7fb;
   --bg-surface: #ffffff;
-  --bg-subtle: #eef1ee;
-  --ink-primary: #101a1d;
-  --ink-muted: #536266;
-  --brand-fjord: #0f4c5c;
-  --brand-fjord-dark: #0a3540;
-  --brand-spruce: #1b6b52;
-  --brand-copper: #c86432;
-  --border-hairline: #dfe4e0;
+  --bg-subtle: #e9eff7;
+  --ink-primary: #0b1220;
+  --ink-muted: #526175;
+  --brand-obsidian: #070b12;
+  --brand-fjord: #0066e6;
+  --brand-fjord-dark: #004eb3;
+  --brand-spruce: #0284c7;
+  --brand-copper: #dc2626;
+  --border-hairline: #d8e1ec;
 }
 
 @theme inline {
@@ -19,6 +20,7 @@
   --color-subtle: var(--bg-subtle);
   --color-ink: var(--ink-primary);
   --color-muted: var(--ink-muted);
+  --color-obsidian: var(--brand-obsidian);
   --color-fjord: var(--brand-fjord);
   --color-fjord-dark: var(--brand-fjord-dark);
   --color-spruce: var(--brand-spruce);
@@ -72,7 +74,7 @@ body {
 .fin-plate-code {
   padding: 3px 7px;
   font-size: 11px;
-  color: #101a1d;
+  color: #0b1220;
   display: flex;
   align-items: center;
 }

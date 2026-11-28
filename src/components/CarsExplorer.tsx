@@ -15,6 +15,7 @@ import {
   BODY_TYPE_KEYS,
   COLOR_KEYS,
   DRIVETRAIN_KEYS,
+  ENGINE_SIZE_OPTIONS,
   FINNISH_REGIONS,
   FUEL_KEYS,
   MAKES_AND_MODELS,
@@ -129,6 +130,16 @@ export function CarsExplorer({
       chips.push({ key: "minYear", label: `≥ ${filters.minYear}` });
     if (filters.maxMileage !== undefined)
       chips.push({ key: "maxMileage", label: `≤ ${filters.maxMileage} km` });
+    if (filters.minEngineSize !== undefined)
+      chips.push({
+        key: "minEngineSize",
+        label: `≥ ${filters.minEngineSize.toFixed(1)} l`,
+      });
+    if (filters.maxEngineSize !== undefined)
+      chips.push({
+        key: "maxEngineSize",
+        label: `≤ ${filters.maxEngineSize.toFixed(1)} l`,
+      });
     if (filters.vatDeductible)
       chips.push({ key: "vatDeductible", label: dict.filters.vatDeductible });
     if (filters.twoSetsOfTires)
@@ -293,6 +304,51 @@ export function CarsExplorer({
             {[20000, 40000, 60000, 80000, 100000, 150000].map((km) => (
               <option key={km} value={km}>
                 ≤ {km / 1000} tkm
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Engine Size (L) */}
+      <div>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">
+          {dict.filters.engineSizeRange}
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={filters.minEngineSize ?? ""}
+            onChange={(e) =>
+              updateField(
+                "minEngineSize",
+                e.target.value ? Number(e.target.value) : undefined
+              )
+            }
+            aria-label={`${dict.filters.engineSizeRange} ${dict.filters.min}`}
+            className="w-full rounded-xl border border-hairline bg-canvas px-2.5 py-2 text-sm tabular-nums focus:border-fjord focus:outline-none"
+          >
+            <option value="">{dict.filters.min}</option>
+            {ENGINE_SIZE_OPTIONS.map((liters) => (
+              <option key={liters} value={liters}>
+                {liters.toFixed(1)} l
+              </option>
+            ))}
+          </select>
+          <select
+            value={filters.maxEngineSize ?? ""}
+            onChange={(e) =>
+              updateField(
+                "maxEngineSize",
+                e.target.value ? Number(e.target.value) : undefined
+              )
+            }
+            aria-label={`${dict.filters.engineSizeRange} ${dict.filters.max}`}
+            className="w-full rounded-xl border border-hairline bg-canvas px-2.5 py-2 text-sm tabular-nums focus:border-fjord focus:outline-none"
+          >
+            <option value="">{dict.filters.max}</option>
+            {ENGINE_SIZE_OPTIONS.map((liters) => (
+              <option key={liters} value={liters}>
+                {liters.toFixed(1)} l
               </option>
             ))}
           </select>

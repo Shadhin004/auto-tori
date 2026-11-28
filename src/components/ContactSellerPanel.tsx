@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { CarListing } from "@/lib/data/types";
 import type { Dictionary } from "@/lib/i18n";
+import { useToast } from "./ToastProvider";
 
 export function ContactSellerPanel({
   car,
@@ -19,6 +20,7 @@ export function ContactSellerPanel({
   car: CarListing;
   dict: Dictionary;
 }) {
+  const toast = useToast();
   const [showPhone, setShowPhone] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,11 +28,41 @@ export function ContactSellerPanel({
   const [tradeInPlate, setTradeInPlate] = useState("");
   const [message, setMessage] = useState(dict.detail.contact.messageDefault);
   const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [testDriveMode, setTestDriveMode] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSent(true);
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          carId: car.id,
+          type: testDriveMode ? "test_drive" : "message",
+          buyerName: name,
+          buyerEmail: email,
+          buyerPhone: phone || undefined,
+          tradeInPlate: tradeInPlate || undefined,
+          message,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || dict.toasts.genericError);
+      }
+      setSent(true);
+      toast.success(dict.toasts.inquirySent);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : dict.toasts.genericError;
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -99,6 +131,11 @@ export function ContactSellerPanel({
               ? dict.detail.contact.bookTestDrive
               : dict.detail.contact.title}
           </h4>
+          {errorMsg && (
+            <p className="rounded-lg bg-copper/10 px-3 py-2 text-xs font-medium text-copper">
+              {errorMsg}
+            </p>
+          )}
           <input
             required
             type="text"
@@ -144,9 +181,10 @@ export function ContactSellerPanel({
           />
           <button
             type="submit"
-            className="w-full rounded-xl bg-fjord px-4 py-3 text-sm font-semibold text-white hover:bg-fjord-dark transition-colors"
+            disabled={submitting}
+            className="w-full rounded-xl bg-fjord px-4 py-3 text-sm font-semibold text-white hover:bg-fjord-dark transition-colors disabled:opacity-50"
           >
-            {dict.detail.contact.sendMessage}
+            {submitting ? "..." : dict.detail.contact.sendMessage}
           </button>
         </form>
       )}

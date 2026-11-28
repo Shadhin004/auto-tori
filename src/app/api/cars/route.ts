@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  addCarListing,
-  parseSearchParamsToFilters,
-  searchCars,
-} from "@/lib/data/cars";
-import type { CarListing } from "@/lib/data/types";
+import { parseSearchParamsToFilters } from "@/lib/data/cars";
+import { createCarInDb, queryCarsFromDb } from "@/lib/data/cars-db";
+import { getSessionUser } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
-  const spObj: Record<string, string> = {};
-  request.nextUrl.searchParams.forEach((value, key) => {
-    spObj[key] = value;
-  });
-  const filters = parseSearchParamsToFilters(spObj);
-  const cars = searchCars(filters);
-  return NextResponse.json({ total: cars.length, cars });
+  try {
+    const spObj: Record<string, string> = {};
+    request.nextUrl.searchParams.forEach((value, key) => {
+      spObj[key] = value;
+    });
+    const filters = parseSearchParamsToFilters(spObj);
+    const cars = await queryCarsFromDb(filters);
+    return NextResponse.json({ total: cars.length, cars });
+  } catch (error) {
+    console.error("GET /api/cars error:", error);
+    return NextResponse.json(
+      { error: "Failed to query vehicles" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -32,81 +37,92 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const id = `car-${Date.now()}`;
-    const slugBase = `${make}-${model}-${year}-${body.locationCity || "suomi"}-${Date.now().toString().slice(-4)}`
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    const parsedEngineSize =
+      body.engineSizeLiters !== undefined &&
+      body.engineSizeLiters !== null &&
+      body.engineSizeLiters !== ""
+        ? Number(body.engineSizeLiters)
+        : undefined;
 
-    const newCar: CarListing = {
-      id,
-      slug: slugBase,
+    const sessionUser = await getSessionUser();
+    const isCompany = sessionUser?.role === "COMPANY";
+    const resolvedSellerType = sessionUser
+      ? isCompany
+        ? "dealer"
+        : "private"
+      : body.sellerType === "dealer"
+      ? "dealer"
+      : "private";
+
+    const newCar = await createCarInDb({
       plate,
       make,
       model,
-      trim: String(body.trim || "Standard").trim(),
+      trim: body.trim ? String(body.trim) : "Standard",
       year,
       priceEur,
-      monthlyFromEur: Math.max(99, Math.round((priceEur * 0.8) / 60 + 25)),
       mileageKm: Number(body.mileageKm) || 45000,
       fuel: body.fuel || "electric",
       transmission: body.transmission || "automatic",
       drivetrain: body.drivetrain || "awd",
       bodyType: body.bodyType || "suv",
+      engineSizeLiters:
+        parsedEngineSize !== undefined && Number.isFinite(parsedEngineSize)
+          ? parsedEngineSize
+          : undefined,
       powerKw: Number(body.powerKw) || 150,
       powerHp: Number(body.powerHp) || 204,
       batteryKwh: body.batteryKwh ? Number(body.batteryKwh) : undefined,
       wltpRangeKm: body.wltpRangeKm ? Number(body.wltpRangeKm) : undefined,
-      co2Gkm: body.fuel === "electric" ? 0 : Number(body.co2Gkm ?? 110),
-      annualTaxEur: Number(body.annualTaxEur ?? 180),
-      consumption: String(body.consumption || "17,0 kWh/100 km"),
+      dcChargeKw: body.dcChargeKw ? Number(body.dcChargeKw) : undefined,
+      co2Gkm: body.co2Gkm !== undefined ? Number(body.co2Gkm) : undefined,
+      annualTaxEur:
+        body.annualTaxEur !== undefined ? Number(body.annualTaxEur) : undefined,
+      consumption: body.consumption ? String(body.consumption) : undefined,
       color: body.color || "grey",
-      doors: Number(body.doors) || 5,
-      seats: Number(body.seats) || 5,
-      nextInspection: String(body.nextInspection || "06/2027"),
-      registrationDate: String(body.registrationDate || `01/${year}`),
-      ownersCount: Number(body.ownersCount) || 1,
+      doors: body.doors ? Number(body.doors) : 5,
+      seats: body.seats ? Number(body.seats) : 5,
+      nextInspection: body.nextInspection
+        ? String(body.nextInspection)
+        : "06/2027",
+      registrationDate: body.registrationDate
+        ? String(body.registrationDate)
+        : `01/${year}`,
+      ownersCount: body.ownersCount ? Number(body.ownersCount) : 1,
       vatDeductible: Boolean(body.vatDeductible),
       twoSetsOfTires: body.twoSetsOfTires !== false,
       serviceBook: body.serviceBook !== false,
-      towingKg: Number(body.towingKg) || 1500,
-      trunkLiters: Number(body.trunkLiters) || 460,
-      locationCity: String(body.locationCity || "Helsinki").trim(),
-      region: String(body.region || "Uusimaa").trim(),
-      sellerType: body.sellerType === "dealer" ? "dealer" : "private",
-      sellerName: String(body.sellerName || "Yksityinen myyjä").trim(),
-      phone: String(body.phone || "+358 40 123 4567").trim(),
-      email: String(body.email || "myyja@autotori.fi").trim(),
-      images:
-        Array.isArray(body.images) && body.images.length > 0
-          ? body.images
-          : ["/cars/suv-harbor.jpg", "/cars/interior-nordic.jpg"],
-      featured: false,
-      badge: "new",
-      createdAt: new Date().toISOString(),
-      highlights: {
-        fi: Array.isArray(body.highlights) && body.highlights.length > 0
-          ? body.highlights
-          : ["Suomi-auto", "Täysi huoltohistoria", "Kahdet renkaat"],
-        sv: ["Finsksåld", "Fullständig servicehistorik", "Två däckuppsättningar"],
-        en: ["Finnish registration", "Full service book", "Two sets of tires"],
-      },
-      equipment: {
-        nordic: Array.isArray(body.nordicEquipment) ? body.nordicEquipment : ["Esilämmitys", "Kahdet renkaat"],
-        safety: ["Vakionopeudensäädin", "Kaistavahti"],
-        comfort: ["Automaatti-ilmastointi", "Istuinlämmittimet"],
-        tech: ["Apple CarPlay / Android Auto", "Bluetooth"],
-      },
-      description: {
-        fi: String(body.description || "Siistikuntoinen Suomi-auto valmiina ajoon."),
-        sv: String(body.description || "Välvårdad bil redo för leverans."),
-        en: String(body.description || "Well-maintained vehicle ready for immediate handover."),
-      },
-    };
+      towingKg: body.towingKg ? Number(body.towingKg) : 1500,
+      trunkLiters: body.trunkLiters ? Number(body.trunkLiters) : 460,
+      locationCity: String(
+        body.locationCity || sessionUser?.city || "Helsinki"
+      ),
+      region: String(body.region || sessionUser?.region || "Uusimaa"),
+      sellerType: resolvedSellerType,
+      sellerName: String(
+        body.sellerName ||
+          (isCompany ? sessionUser?.companyName : sessionUser?.name) ||
+          "Yksityinen myyjä"
+      ),
+      ownerId: sessionUser?.id,
+      dealerId: isCompany ? sessionUser?.dealerId ?? undefined : undefined,
+      dealerYId: isCompany ? sessionUser?.businessId ?? undefined : undefined,
+      phone: String(body.phone || sessionUser?.phone || "+358 40 123 4567"),
+      email: String(body.email || sessionUser?.email || "myyja@autotori.fi"),
+      images: Array.isArray(body.images) ? body.images : undefined,
+      highlights: Array.isArray(body.highlights) ? body.highlights : undefined,
+      nordicEquipment: Array.isArray(body.nordicEquipment)
+        ? body.nordicEquipment
+        : undefined,
+      description: body.description ? String(body.description) : undefined,
+    });
 
-    addCarListing(newCar);
     return NextResponse.json({ car: newCar }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+  } catch (error) {
+    console.error("POST /api/cars error:", error);
+    return NextResponse.json(
+      { error: "Failed to create vehicle listing" },
+      { status: 400 }
+    );
   }
 }

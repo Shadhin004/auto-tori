@@ -5,7 +5,10 @@ import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import "../globals.css";
 import { LOCALES, LOCALE_META, hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
+import { getSessionUser } from "@/lib/auth";
+import { getUnreadInquiriesCountForUser } from "@/lib/data/cars-db";
 import { ClientStoreProvider } from "@/components/ClientStoreProvider";
+import { ToastProvider } from "@/components/ToastProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CompareTray } from "@/components/CompareTray";
@@ -62,6 +65,10 @@ export default async function LocaleLayout({
   }
 
   const dict = getDictionary(locale);
+  const currentUser = await getSessionUser();
+  const unreadInquiriesCount = currentUser
+    ? await getUnreadInquiriesCountForUser(currentUser.id)
+    : 0;
 
   return (
     <html
@@ -72,16 +79,23 @@ export default async function LocaleLayout({
     >
       <body className="min-h-full flex flex-col bg-canvas text-ink" suppressHydrationWarning>
         <ClientStoreProvider>
-          <Suspense
-            fallback={
-              <header className="h-16 border-b border-hairline bg-surface" />
-            }
-          >
-            <Navbar locale={locale} dict={dict} />
-          </Suspense>
-          <main className="flex-1">{children}</main>
-          <CompareTray locale={locale} dict={dict} />
-          <Footer locale={locale} dict={dict} />
+          <ToastProvider>
+            <Suspense
+              fallback={
+                <header className="h-18 border-b border-white/10 bg-obsidian" />
+              }
+            >
+              <Navbar
+                locale={locale}
+                dict={dict}
+                currentUser={currentUser}
+                unreadInquiriesCount={unreadInquiriesCount}
+              />
+            </Suspense>
+            <main className="flex-1">{children}</main>
+            <CompareTray locale={locale} dict={dict} />
+            <Footer locale={locale} dict={dict} />
+          </ToastProvider>
         </ClientStoreProvider>
       </body>
     </html>

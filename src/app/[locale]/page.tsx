@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
-import { getAllCars } from "@/lib/data/cars";
+import { getAllCarsFromDb } from "@/lib/data/cars-db";
 import { buildWebsiteJsonLd, createPageMetadata } from "@/lib/seo";
 import { HeroSearch } from "@/components/HeroSearch";
 import { CarCard } from "@/components/CarCard";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -47,7 +49,7 @@ export default async function HomePage({
   if (!hasLocale(locale)) notFound();
 
   const dict = getDictionary(locale);
-  const allCars = getAllCars();
+  const allCars = await getAllCarsFromDb();
   const featuredCars = allCars.filter((c) => c.featured).slice(0, 6);
   const latestCars = allCars.slice(0, 3);
 
@@ -107,7 +109,7 @@ export default async function HomePage({
       />
 
       {/* Editorial Nordic Hero */}
-      <section className="relative border-b border-hairline bg-gradient-to-b from-surface via-canvas to-canvas">
+      <section className="relative border-b border-hairline bg-gradient-to-b from-[#EAF1FB] via-canvas to-canvas">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             <div className="lg:col-span-5 space-y-5">
@@ -258,9 +260,10 @@ export default async function HomePage({
 
       {/* Sell & Valuation Banner */}
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
-        <div className="overflow-hidden rounded-3xl bg-fjord text-white p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-          <div className="max-w-2xl space-y-3">
-            <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-200">
+        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-obsidian text-white p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-fjord/25 blur-3xl" />
+          <div className="max-w-2xl space-y-3 relative">
+            <span className="inline-block rounded-full border border-sky-400/25 bg-fjord/20 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-300">
               {dict.home.sellBannerEyebrow}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">

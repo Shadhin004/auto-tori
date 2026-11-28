@@ -1,0 +1,136 @@
+import { NextRequest, NextResponse } from "next/server";
+import { UserRole } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { attachSessionCookie, hashPassword, toSafeUser } from "@/lib/auth";
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+    const password = String(body.password || "");
+    const name = String(body.name || "").trim();
+    const phone = body.phone ? String(body.phone).trim() : null;
+    const city = body.city ? String(body.city).trim() : null;
+    const region = body.region ? String(body.region).trim() : null;
+
+    const requestedRole = String(body.role || "NORMAL_SELLER").toUpperCase();
+    if (requestedRole === "ADMIN") {
+      return NextResponse.json(
+        { error: "Admin accounts cannot be self-registered" },
+        { status: 403 }
+      );
+    }
+    const role =
+      requestedRole === "COMPANY" ? UserRole.COMPANY : UserRole.NORMAL_SELLER;
+
+    if (!email || !password || !name) {
+      return NextResponse.json(
+        { error: "Email, password, and name are required" },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { error: "Password must be at least 6 characters" },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return NextResponse.json(
+        { error: "An account with this email already exists" },
+        { status: 409 }
+      );
+    }
+
+    const companyName = body.companyName ? String(body.companyName).trim() : null;
+    const businessId = body.businessId ? String(body.businessId).trim() : null;
+    const companyAddress = body.companyAddress
+      ? String(body.companyAddress).trim()
+      : null;
+    const companyHours = body.companyHours
+      ? String(body.companyHours).trim()
+      : null;
+    const companyWebsite = body.companyWebsite
+      ? String(body.companyWebsite).trim()
+      : null;
+
+    if (role === UserRole.COMPANY && (!companyName || !businessId)) {
+      return NextResponse.json(
+        { error: "Company name and Business ID (Y-tunnus) are required" },
+        { status: 400 }
+      );
+    }
+
+    let dealerId: string | null = null;
+    if (role === UserRole.COMPANY && companyName && businessId) {
+      const existingDealer = await prisma.dealer.findUnique({
+        where: { yId: businessId },
+      });
+      if (existingDealer) {
+        dealerId = existingDealer.id;
+      } else {
+        const slugId = `${companyName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-4)}`;
+        const createdDealer = await prisma.dealer.create({
+          data: {
+            id: slugId,
+            name: companyName,
+            city: city || "Helsinki",
+            region: region || "Uusimaa",
+            yId: businessId,
+            rating: 5.0,
+            reviewCount: 0,
+            verified: true,
+            phone: phone || "+358 40 000 0000",
+            email,
+            address: companyAddress || `${city || "Helsinki"}, Finland`,
+            hours: companyHours || "Ma–Pe 09–18",
+            specialtyFi: "Varmistettu kumppaniautoliike",
+            specialtySv: "Verifierad partnerbilhandlare",
+            specialtyEn: "Verified partner dealership",
+          },
+        });
+        dealerId = createdDealer.id;
+      }
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: hashPassword(password),
+        name,
+        phone,
+        role,
+        city,
+        region,
+        companyName,
+        businessId,
+        companyAddress,
+        companyHours,
+        companyWebsite,
+        dealerId,
+        verified: role === UserRole.COMPANY,
+      },
+    });
+
+    const response = NextResponse.json(
+      { user: toSafeUser(user) },
+      { status: 201 }
+    );
+    attachSessionCookie(response, user);
+    return response;
+  } catch (error) {
+    console.error("POST /api/auth/register error:", error);
+    return NextResponse.json(
+      { error: "Registration failed" },
+      { status: 500 }
+    );
+  }
+}

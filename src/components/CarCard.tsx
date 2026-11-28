@@ -97,8 +97,8 @@ export function CarCard({ car, locale, dict, layout = "grid" }: CarCardProps) {
             <span className="fin-plate-code">{car.plate}</span>
           </span>
           {car.wltpRangeKm && car.fuel === "electric" && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-xs tabular-nums">
-              <Zap className="h-3 w-3 text-emerald-300" />
+            <span className="inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-xs tabular-nums">
+              <Zap className="h-3 w-3 text-sky-300" />
               {car.wltpRangeKm} km WLTP
             </span>
           )}

@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
 import { LOCALES, SITE_DOMAIN } from "@/lib/i18n/config";
-import { getAllCars } from "@/lib/data/cars";
+import { getAllCarsFromDb } from "@/lib/data/cars-db";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPaths = ["", "/cars", "/sell", "/valuation", "/dealers", "/compare", "/favorites"];
-  const cars = getAllCars();
+  const cars = await getAllCarsFromDb();
   const entries: MetadataRoute.Sitemap = [];
 
   for (const path of staticPaths) {

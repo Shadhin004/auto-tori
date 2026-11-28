@@ -97,6 +97,11 @@ export function CompareClient({
       render: (c) => dict.enums.drivetrain[c.drivetrain],
     },
     {
+      label: dict.detail.specs.engineSize,
+      render: (c) =>
+        c.engineSizeLiters ? `${c.engineSizeLiters.toFixed(1)} l` : "—",
+    },
+    {
       label: dict.detail.specs.power,
       render: (c) => `${c.powerKw} kW / ${c.powerHp} hv`,
     },

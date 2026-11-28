@@ -14,14 +14,14 @@ export function CompareTray({ locale, dict }: { locale: Locale; dict: Dictionary
 
   return (
     <div className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 w-[calc(100%-2rem)] max-w-lg">
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-fjord/25 bg-ink px-4 py-3 text-white shadow-xl">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-obsidian px-4 py-3 text-white shadow-xl">
         <div className="flex items-center gap-2.5 text-sm font-medium">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fjord text-white">
             <GitCompareArrows className="h-4 w-4" />
           </span>
           <div>
             <span className="font-semibold">{dict.compare.trayTitle}:</span>{" "}
-            <span className="tabular-nums font-bold text-emerald-300">
+            <span className="tabular-nums font-bold text-sky-300">
               {compareIds.length}/3
             </span>
           </div>

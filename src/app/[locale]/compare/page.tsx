@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
-import { getAllCars, getCarsByIds } from "@/lib/data/cars";
+import { getAllCarsFromDb, getCarsByIdsFromDb } from "@/lib/data/cars-db";
 import { createPageMetadata } from "@/lib/seo";
 import { CompareClient } from "@/components/CompareClient";
 
@@ -37,10 +37,10 @@ export default async function ComparePage({
   if (!hasLocale(locale)) notFound();
   const sp = await searchParams;
   const idsParam = typeof sp.ids === "string" ? sp.ids.split(",").filter(Boolean) : [];
-  const ssrCars = idsParam.length > 0 ? getCarsByIds(idsParam) : [];
+  const ssrCars = idsParam.length > 0 ? await getCarsByIdsFromDb(idsParam) : [];
 
   const dict = getDictionary(locale);
-  const allCars = getAllCars();
+  const allCars = await getAllCarsFromDb();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">

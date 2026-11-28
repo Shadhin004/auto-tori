@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
-import { DEALERS, getAllCars } from "@/lib/data/cars";
+import { getDealersFromDb } from "@/lib/data/cars-db";
 import { createPageMetadata } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -41,7 +43,7 @@ export default async function DealersPage({
   const { locale } = await params;
   if (!hasLocale(locale)) notFound();
   const dict = getDictionary(locale);
-  const allCars = getAllCars();
+  const dealers = await getDealersFromDb();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
@@ -58,8 +60,8 @@ export default async function DealersPage({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {DEALERS.map((dealer) => {
-          const count = allCars.filter((c) => c.dealerId === dealer.id).length;
+        {dealers.map((dealer) => {
+          const count = dealer.activeListings;
           return (
             <article
               key={dealer.id}

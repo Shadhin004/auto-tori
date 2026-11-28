@@ -11,9 +11,9 @@ import {
   Sparkles,
   Cpu,
 } from "lucide-react";
-import { LOCALES, hasLocale, type Locale } from "@/lib/i18n/config";
+import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { formatEur, formatNumber, getDictionary } from "@/lib/i18n";
-import { getAllCars, getCarBySlug, getSimilarCars } from "@/lib/data/cars";
+import { getCarBySlugFromDb, getSimilarCarsFromDb } from "@/lib/data/cars-db";
 import {
   buildBreadcrumbJsonLd,
   buildVehicleJsonLd,
@@ -27,17 +27,6 @@ import { CarCard } from "@/components/CarCard";
 
 export const dynamic = "force-dynamic";
 
-export function generateStaticParams() {
-  const cars = getAllCars();
-  const params: Array<{ locale: string; slug: string }> = [];
-  for (const locale of LOCALES) {
-    for (const car of cars) {
-      params.push({ locale, slug: car.slug });
-    }
-  }
-  return params;
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -45,7 +34,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, slug } = await params;
   const safeLocale: Locale = hasLocale(locale) ? locale : "fi";
-  const car = getCarBySlug(slug);
+  const car = await getCarBySlugFromDb(slug);
   if (!car) {
     return { title: "Not found" };
   }
@@ -79,11 +68,11 @@ export default async function CarDetailPage({
   const { locale, slug } = await params;
   if (!hasLocale(locale)) notFound();
 
-  const car = getCarBySlug(slug);
+  const car = await getCarBySlugFromDb(slug);
   if (!car) notFound();
 
   const dict = getDictionary(locale);
-  const similarCars = getSimilarCars(car, 3);
+  const similarCars = await getSimilarCarsFromDb(car, 3);
   const vehicleLd = buildVehicleJsonLd(car, locale);
   const breadcrumbLd = buildBreadcrumbJsonLd([
     { name: "Autotori.fi", url: `/${locale}` },
@@ -111,6 +100,14 @@ export default async function CarDetailPage({
       label: dict.detail.specs.bodyType,
       value: dict.enums.bodyType[car.bodyType],
     },
+    ...(car.engineSizeLiters
+      ? [
+          {
+            label: dict.detail.specs.engineSize,
+            value: `${car.engineSizeLiters.toFixed(1)} l`,
+          },
+        ]
+      : []),
     {
       label: dict.detail.specs.power,
       value: `${car.powerKw} kW / ${car.powerHp} hv`,

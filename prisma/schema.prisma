@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  NORMAL_SELLER
+  COMPANY
+  ADMIN
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  passwordHash   String
+  name           String
+  phone          String?
+  role           UserRole     @default(NORMAL_SELLER)
+  city           String?
+  region         String?
+  companyName    String?
+  businessId     String?
+  companyAddress String?
+  companyHours   String?
+  companyWebsite String?
+  dealerId       String?
+  dealer         Dealer?      @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  verified       Boolean      @default(false)
+  cars           CarListing[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([role])
+  @@index([dealerId])
+}
+
+model Dealer {
+  id          String       @id
+  name        String
+  city        String
+  region      String
+  yId         String       @unique
+  rating      Float        @default(4.8)
+  reviewCount Int          @default(0)
+  verified    Boolean      @default(true)
+  phone       String
+  email       String
+  address     String
+  hours       String
+  specialtyFi String
+  specialtySv String
+  specialtyEn String
+  cars        CarListing[]
+  users       User[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([region])
+}
+
+model CarListing {
+  id               String    @id @default(cuid())
+  slug             String    @unique
+  plate            String
+  make             String
+  model            String
+  trim             String
+  year             Int
+  priceEur         Int
+  monthlyFromEur   Int
+  mileageKm        Int
+  fuel             String
+  transmission     String
+  drivetrain       String
+  bodyType         String
+  engineSizeLiters Float?
+  powerKw          Int
+  powerHp          Int
+  batteryKwh       Float?
+  wltpRangeKm      Int?
+  dcChargeKw       Int?
+  co2Gkm           Int       @default(0)
+  annualTaxEur     Int       @default(180)
+  consumption      String
+  color            String
+  doors            Int       @default(5)
+  seats            Int       @default(5)
+  nextInspection   String
+  registrationDate String
+  ownersCount      Int       @default(1)
+  vatDeductible    Boolean   @default(false)
+  twoSetsOfTires   Boolean   @default(true)
+  serviceBook      Boolean   @default(true)
+  towingKg         Int       @default(1500)
+  trunkLiters      Int       @default(450)
+  locationCity     String
+  region           String
+  sellerType       String
+  sellerName       String
+  ownerId          String?
+  owner            User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  dealerId         String?
+  dealer           Dealer?   @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  dealerRating     Float?
+  dealerYId        String?
+  phone            String
+  email            String
+  images           String[]
+  featured         Boolean   @default(false)
+  badge            String?
+  highlightsJson   Json
+  equipmentJson    Json
+  descriptionJson  Json
+  inquiries        Inquiry[]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([make, model])
+  @@index([fuel])
+  @@index([bodyType])
+  @@index([region])
+  @@index([priceEur])
+  @@index([year])
+  @@index([mileageKm])
+  @@index([engineSizeLiters])
+  @@index([ownerId])
+  @@index([createdAt])
+}
+
+model Inquiry {
+  id           String     @id @default(cuid())
+  carId        String
+  car          CarListing @relation(fields: [carId], references: [id], onDelete: Cascade)
+  type         String     @default("message")
+  buyerName    String
+  buyerEmail   String
+  buyerPhone   String?
+  tradeInPlate String?
+  message      String
+  isRead       Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@index([carId])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
+model PlateRegistry {
+  plate            String  @id
+  make             String
+  model            String
+  trim             String
+  year             Int
+  fuel             String
+  transmission     String
+  drivetrain       String
+  bodyType         String
+  engineSizeLiters Float?
+  powerKw          Int
+  powerHp          Int
+  co2Gkm           Int
+  nextInspection   String
+  color            String
+  suggestedMinEur  Int
+  suggestedMaxEur  Int
+}

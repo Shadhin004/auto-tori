@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
-import { parseSearchParamsToFilters, searchCars } from "@/lib/data/cars";
+import { parseSearchParamsToFilters } from "@/lib/data/cars";
+import { queryCarsFromDb } from "@/lib/data/cars-db";
 import {
   buildBreadcrumbJsonLd,
   buildItemListJsonLd,
@@ -58,7 +59,7 @@ export default async function CarsPage({
   const sp = await searchParams;
   const dict = getDictionary(locale);
   const filters = parseSearchParamsToFilters(sp);
-  const cars = searchCars(filters);
+  const cars = await queryCarsFromDb(filters);
 
   const titleParts: string[] = [];
   if (filters.make) titleParts.push(filters.make);

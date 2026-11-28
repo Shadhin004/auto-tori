@@ -27,6 +27,7 @@ import {
 } from "@/lib/data/types";
 import type { Locale } from "@/lib/i18n/config";
 import { formatEur, type Dictionary } from "@/lib/i18n";
+import { useToast } from "./ToastProvider";
 
 const PRESET_PHOTOS = [
   "/cars/suv-harbor.jpg",
@@ -58,6 +59,7 @@ export function SellCarWizard({
   dict: Dictionary;
   initialPrice?: number;
 }) {
+  const toast = useToast();
   const [step, setStep] = useState(0);
   const [plate, setPlate] = useState("");
   const [lookupStatus, setLookupStatus] = useState<"idle" | "found" | "manual">("idle");
@@ -73,6 +75,7 @@ export function SellCarWizard({
   const [drivetrain, setDrivetrain] = useState<DrivetrainKey>("awd");
   const [bodyType, setBodyType] = useState<BodyTypeKey>("suv");
   const [color, setColor] = useState<ColorKey>("grey");
+  const [engineSizeLiters, setEngineSizeLiters] = useState<string>("2.0");
   const [powerHp, setPowerHp] = useState(340);
   const [nextInspection, setNextInspection] = useState("08/2027");
   const [twoSetsOfTires, setTwoSetsOfTires] = useState(true);
@@ -125,6 +128,11 @@ export function SellCarWizard({
         if (data.transmission) setTransmission(data.transmission);
         if (data.drivetrain) setDrivetrain(data.drivetrain);
         if (data.bodyType) setBodyType(data.bodyType);
+        if (data.engineSizeLiters !== undefined) {
+          setEngineSizeLiters(String(data.engineSizeLiters));
+        } else if (data.fuel === "electric") {
+          setEngineSizeLiters("");
+        }
         if (data.powerHp) setPowerHp(data.powerHp);
         if (data.nextInspection) setNextInspection(data.nextInspection);
         if (data.color) setColor(data.color);
@@ -181,6 +189,10 @@ export function SellCarWizard({
           drivetrain,
           bodyType,
           color,
+          engineSizeLiters:
+            fuel !== "electric" && engineSizeLiters
+              ? Number(engineSizeLiters)
+              : undefined,
           powerKw: Math.round(powerHp * 0.735),
           powerHp,
           nextInspection,
@@ -206,9 +218,17 @@ export function SellCarWizard({
         }),
       });
       const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || dict.toasts.genericError);
+      }
       if (json.car?.slug) {
         setPublishedSlug(json.car.slug);
+        toast.success(dict.toasts.listingPublished);
       }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : dict.toasts.genericError
+      );
     } finally {
       setSubmitting(false);
     }
@@ -481,6 +501,23 @@ export function SellCarWizard({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.detail.specs.engineSize} (l)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="8"
+                disabled={fuel === "electric"}
+                value={fuel === "electric" ? "" : engineSizeLiters}
+                onChange={(e) => setEngineSizeLiters(e.target.value)}
+                placeholder={fuel === "electric" ? "—" : "2.0"}
+                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums disabled:opacity-50"
+              />
             </div>
 
             <div>
