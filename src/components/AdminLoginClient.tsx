@@ -4,13 +4,13 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ShieldCheck,
   Terminal,
   Lock,
   ArrowRight,
   ArrowLeft,
   AlertTriangle,
-  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { LOCALES, LOCALE_META, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n";
@@ -29,6 +29,7 @@ export function AdminLoginClient({
   const toast = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -169,6 +170,7 @@ export function AdminLoginClient({
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@autotori.fi"
@@ -180,14 +182,33 @@ export function AdminLoginClient({
               <label className="mb-1.5 block text-xs font-mono uppercase tracking-wider text-slate-400">
                 {dict.auth.password}
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-white/15 bg-[#06090F] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-400 focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-white/15 bg-[#06090F] px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-slate-600 focus:border-sky-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? dict.auth.hidePassword
+                      : dict.auth.showPassword
+                  }
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button
@@ -199,31 +220,6 @@ export function AdminLoginClient({
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
-
-          <div className="border-t border-white/10 pt-4 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
-              {dict.auth.demoTitle}
-            </div>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                setEmail("admin@autotori.fi");
-                setPassword("admin1234");
-                void performLogin("admin@autotori.fi", "admin1234");
-              }}
-              className="w-full flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 transition-colors cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                {dict.admin.demoAdmin}
-              </span>
-              <span className="font-mono text-[11px] text-emerald-400">
-                admin1234
-              </span>
-            </button>
-          </div>
         </div>
       </main>
 

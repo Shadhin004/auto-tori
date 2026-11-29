@@ -32,9 +32,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address" },
+        { status: 400 }
+      );
+    }
+
     if (password.length < 6) {
       return NextResponse.json(
         { error: "Password must be at least 6 characters" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.confirmPassword !== undefined &&
+      String(body.confirmPassword) !== password
+    ) {
+      return NextResponse.json(
+        { error: "Passwords do not match" },
         { status: 400 }
       );
     }
@@ -55,15 +72,28 @@ export async function POST(request: NextRequest) {
     const companyHours = body.companyHours
       ? String(body.companyHours).trim()
       : null;
-    const companyWebsite = body.companyWebsite
+    const rawWebsite = body.companyWebsite
       ? String(body.companyWebsite).trim()
+      : "";
+    const companyWebsite = rawWebsite
+      ? /^https?:\/\//i.test(rawWebsite)
+        ? rawWebsite
+        : `https://${rawWebsite}`
       : null;
 
-    if (role === UserRole.COMPANY && (!companyName || !businessId)) {
-      return NextResponse.json(
-        { error: "Company name and Business ID (Y-tunnus) are required" },
-        { status: 400 }
-      );
+    if (role === UserRole.COMPANY) {
+      if (!companyName || !businessId) {
+        return NextResponse.json(
+          { error: "Company name and Business ID (Y-tunnus) are required" },
+          { status: 400 }
+        );
+      }
+      if (!/^\d{7}-\d$/.test(businessId)) {
+        return NextResponse.json(
+          { error: "Business ID (Y-tunnus) must be formatted like 1234567-8" },
+          { status: 400 }
+        );
+      }
     }
 
     let dealerId: string | null = null;
@@ -87,7 +117,7 @@ export async function POST(request: NextRequest) {
             yId: businessId,
             rating: 5.0,
             reviewCount: 0,
-            verified: true,
+            verified: false,
             phone: phone || "+358 40 000 0000",
             email,
             address: companyAddress || `${city || "Helsinki"}, Finland`,
@@ -116,7 +146,7 @@ export async function POST(request: NextRequest) {
         companyHours,
         companyWebsite,
         dealerId,
-        verified: role === UserRole.COMPANY,
+        verified: false,
       },
     });
 

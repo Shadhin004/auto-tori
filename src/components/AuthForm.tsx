@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, User, ArrowRight, ShieldCheck } from "lucide-react";
+import { Building2, User, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { FINNISH_REGIONS } from "@/lib/data/types";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n";
@@ -25,6 +25,8 @@ export function AuthForm({
   const [role, setRole] = useState<"NORMAL_SELLER" | "COMPANY">("NORMAL_SELLER");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("Helsinki");
@@ -33,13 +35,21 @@ export function AuthForm({
   const [businessId, setBusinessId] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
   const [companyHours, setCompanyHours] = useState("Ma–Pe 09–18, La 10–15");
+  const [companyWebsite, setCompanyWebsite] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setErrorMsg(null);
+
+    if (mode === "register" && password !== confirmPassword) {
+      setErrorMsg(dict.auth.passwordMismatch);
+      toast.error(dict.auth.passwordMismatch);
+      return;
+    }
+
+    setLoading(true);
     try {
       const endpoint =
         mode === "login" ? "/api/auth/login" : "/api/auth/register";
@@ -50,6 +60,7 @@ export function AuthForm({
               role,
               email,
               password,
+              confirmPassword,
               name,
               phone,
               city,
@@ -60,6 +71,7 @@ export function AuthForm({
                     businessId,
                     companyAddress,
                     companyHours,
+                    companyWebsite,
                   }
                 : {}),
             };
@@ -79,38 +91,6 @@ export function AuthForm({
           ? dict.toasts.loginSuccess
           : dict.toasts.registerSuccess
       );
-      router.push(
-        nextPath ||
-          (data.user?.role === "ADMIN"
-            ? `/${locale}/admin`
-            : `/${locale}/dashboard`)
-      );
-      router.refresh();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : dict.toasts.genericError;
-      setErrorMsg(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const quickLogin = async (demoEmail: string, demoPassword: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: demoEmail, password: demoPassword }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || dict.toasts.genericError);
-      }
-      toast.success(dict.toasts.loginSuccess);
       router.push(
         nextPath ||
           (data.user?.role === "ADMIN"
@@ -206,27 +186,72 @@ export function AuthForm({
             <input
               required
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nimi@esimerkki.fi"
+              placeholder="name@example.fi"
               className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm focus:border-fjord focus:bg-surface focus:outline-none"
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div className={mode === "register" ? "" : "sm:col-span-2"}>
             <label className="block text-xs font-semibold text-muted mb-1">
               {dict.auth.password}
             </label>
-            <input
-              required
-              type="password"
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm focus:border-fjord focus:bg-surface focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                required
+                type={showPassword ? "text" : "password"}
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 pr-10 text-sm focus:border-fjord focus:bg-surface focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={
+                  showPassword
+                    ? dict.auth.hidePassword
+                    : dict.auth.showPassword
+                }
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-muted hover:text-ink cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            {mode === "register" && (
+              <p className="mt-1 text-[11px] text-muted">
+                {dict.auth.passwordHint}
+              </p>
+            )}
           </div>
+
+          {mode === "register" && (
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                {dict.auth.confirmPassword}
+              </label>
+              <input
+                required
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm focus:border-fjord focus:bg-surface focus:outline-none"
+              />
+            </div>
+          )}
 
           {mode === "register" && (
             <>
@@ -324,7 +349,7 @@ export function AuthForm({
                   className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
                   {dict.auth.companyHours}
                 </label>
@@ -335,6 +360,18 @@ export function AuthForm({
                   className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1">
+                  {dict.auth.companyWebsite}
+                </label>
+                <input
+                  type="url"
+                  value={companyWebsite}
+                  onChange={(e) => setCompanyWebsite(e.target.value)}
+                  placeholder="https://example.fi"
+                  className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm"
+                />
+              </div>
             </>
           )}
         </div>
@@ -342,45 +379,18 @@ export function AuthForm({
         <button
           type="submit"
           disabled={loading}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-fjord px-5 py-3 text-sm font-semibold text-white hover:bg-fjord-dark transition-colors disabled:opacity-50"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-fjord px-5 py-3 text-sm font-semibold text-white hover:bg-fjord-dark transition-colors disabled:opacity-50 cursor-pointer"
         >
           <span>
-            {mode === "login" ? dict.auth.loginBtn : dict.auth.registerBtn}
+            {loading
+              ? "..."
+              : mode === "login"
+              ? dict.auth.loginBtn
+              : dict.auth.registerBtn}
           </span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </form>
-
-      {mode === "login" && (
-        <div className="rounded-2xl border border-hairline bg-canvas p-4 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
-            <ShieldCheck className="h-3.5 w-3.5 text-spruce" />
-            {dict.auth.demoTitle}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void quickLogin("mikko.halonen@autotori.fi", "autotori123")
-              }
-              className="rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-fjord transition-colors text-left"
-            >
-              {dict.auth.demoNormal}
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void quickLogin("myynti@pohjolanauto.fi", "autotori123")
-              }
-              className="rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-spruce transition-colors text-left"
-            >
-              {dict.auth.demoCompany}
-            </button>
-          </div>
-        </div>
-      )}
 
       <div className="border-t border-hairline pt-4 text-center text-sm text-muted">
         {mode === "login" ? (
