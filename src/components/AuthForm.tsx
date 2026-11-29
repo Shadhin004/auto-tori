@@ -13,10 +13,12 @@ export function AuthForm({
   mode,
   locale,
   dict,
+  nextPath,
 }: {
   mode: "login" | "register";
   locale: Locale;
   dict: Dictionary;
+  nextPath?: string;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -78,9 +80,10 @@ export function AuthForm({
           : dict.toasts.registerSuccess
       );
       router.push(
-        data.user?.role === "ADMIN"
-          ? `/${locale}/admin`
-          : `/${locale}/dashboard`
+        nextPath ||
+          (data.user?.role === "ADMIN"
+            ? `/${locale}/admin`
+            : `/${locale}/dashboard`)
       );
       router.refresh();
     } catch (err) {
@@ -109,9 +112,10 @@ export function AuthForm({
       }
       toast.success(dict.toasts.loginSuccess);
       router.push(
-        data.user?.role === "ADMIN"
-          ? `/${locale}/admin`
-          : `/${locale}/dashboard`
+        nextPath ||
+          (data.user?.role === "ADMIN"
+            ? `/${locale}/admin`
+            : `/${locale}/dashboard`)
       );
       router.refresh();
     } catch (err) {
@@ -135,6 +139,12 @@ export function AuthForm({
             : dict.auth.registerSubtitle}
         </p>
       </div>
+
+      {nextPath && (
+        <div className="rounded-xl border border-fjord/25 bg-fjord/5 px-4 py-3 text-xs sm:text-sm font-medium text-fjord">
+          {dict.auth.loginRequiredNotice}
+        </div>
+      )}
 
       {errorMsg && (
         <div className="rounded-xl border border-copper/30 bg-copper/10 px-4 py-3 text-sm font-medium text-copper">
@@ -377,7 +387,11 @@ export function AuthForm({
           <>
             {dict.auth.noAccount}{" "}
             <Link
-              href={`/${locale}/register`}
+              href={
+                nextPath
+                  ? `/${locale}/register?next=${encodeURIComponent(nextPath)}`
+                  : `/${locale}/register`
+              }
               className="font-semibold text-fjord hover:underline"
             >
               {dict.nav.register}
@@ -387,7 +401,11 @@ export function AuthForm({
           <>
             {dict.auth.hasAccount}{" "}
             <Link
-              href={`/${locale}/login`}
+              href={
+                nextPath
+                  ? `/${locale}/login?next=${encodeURIComponent(nextPath)}`
+                  : `/${locale}/login`
+              }
               className="font-semibold text-fjord hover:underline"
             >
               {dict.nav.login}

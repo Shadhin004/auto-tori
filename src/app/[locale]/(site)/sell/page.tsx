@@ -1,10 +1,13 @@
 import React from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
+import { getSessionUser } from "@/lib/auth";
 import { createPageMetadata } from "@/lib/seo";
 import { SellCarWizard } from "@/components/SellCarWizard";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -32,6 +35,12 @@ export default async function SellPage({
 }) {
   const { locale } = await params;
   if (!hasLocale(locale)) notFound();
+
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/sell`)}`);
+  }
+
   const sp = await searchParams;
   const initialPrice =
     typeof sp.price === "string" && Number(sp.price) > 0
@@ -54,7 +63,12 @@ export default async function SellPage({
         </p>
       </div>
 
-      <SellCarWizard locale={locale} dict={dict} initialPrice={initialPrice} />
+      <SellCarWizard
+        locale={locale}
+        dict={dict}
+        initialPrice={initialPrice}
+        currentUser={sessionUser}
+      />
     </div>
   );
 }

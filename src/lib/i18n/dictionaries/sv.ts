@@ -346,6 +346,7 @@ const sv = {
     demoTitle: "Snabbinloggning med demokonton",
     demoNormal: "Privat säljare (Mikko)",
     demoCompany: "Bilhandlare (Pohjolan Auto Oy)",
+    loginRequiredNotice: "Logga in eller skapa ett konto innan du publicerar en bilannons.",
   },
   dashboard: {
     eyebrowNormal: "Privat säljare — Översikt",

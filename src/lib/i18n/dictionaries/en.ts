@@ -346,6 +346,7 @@ const en = {
     demoTitle: "Quick fill demo accounts",
     demoNormal: "Normal Seller (Mikko)",
     demoCompany: "Company Dealer (Pohjolan Auto Oy)",
+    loginRequiredNotice: "Please sign in or create an account before posting a car ad.",
   },
   dashboard: {
     eyebrowNormal: "Normal Seller Dashboard",

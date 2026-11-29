@@ -346,6 +346,7 @@ const fi = {
     demoTitle: "Pikakirjautuminen demotileillä",
     demoNormal: "Yksityismyyjä (Mikko)",
     demoCompany: "Autoliike (Pohjolan Auto Oy)",
+    loginRequiredNotice: "Kirjaudu sisään tai luo tili ennen ilmoituksen julkaisemista.",
   },
   dashboard: {
     eyebrowNormal: "Yksityismyyjän hallintapaneeli",

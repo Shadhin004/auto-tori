@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Search,
@@ -26,6 +27,7 @@ import {
   type TransmissionKey,
 } from "@/lib/data/types";
 import type { Locale } from "@/lib/i18n/config";
+import type { SafeUser } from "@/lib/auth";
 import { formatEur, type Dictionary } from "@/lib/i18n";
 import { useToast } from "./ToastProvider";
 
@@ -54,11 +56,14 @@ export function SellCarWizard({
   locale,
   dict,
   initialPrice,
+  currentUser,
 }: {
   locale: Locale;
   dict: Dictionary;
   initialPrice?: number;
+  currentUser: SafeUser;
 }) {
+  const router = useRouter();
   const toast = useToast();
   const [step, setStep] = useState(0);
   const [plate, setPlate] = useState("");
@@ -93,12 +98,18 @@ export function SellCarWizard({
     "/cars/interior-nordic.jpg",
   ]);
   const [priceEur, setPriceEur] = useState(initialPrice || 38900);
-  const [locationCity, setLocationCity] = useState("Helsinki");
-  const [region, setRegion] = useState("Uusimaa");
-  const [sellerType, setSellerType] = useState<"private" | "dealer">("private");
-  const [sellerName, setSellerName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [locationCity, setLocationCity] = useState(
+    currentUser.city || "Helsinki"
+  );
+  const [region, setRegion] = useState(currentUser.region || "Uusimaa");
+  const [sellerType, setSellerType] = useState<"private" | "dealer">(
+    currentUser.role === "COMPANY" ? "dealer" : "private"
+  );
+  const [sellerName, setSellerName] = useState(
+    currentUser.companyName || currentUser.name
+  );
+  const [phone, setPhone] = useState(currentUser.phone || "");
+  const [email, setEmail] = useState(currentUser.email);
 
   const [submitting, setSubmitting] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
@@ -218,6 +229,11 @@ export function SellCarWizard({
         }),
       });
       const json = await res.json();
+      if (res.status === 401) {
+        toast.error(json.error || dict.auth.loginRequiredNotice);
+        router.push(`/${locale}/login?next=${encodeURIComponent(`/${locale}/sell`)}`);
+        return;
+      }
       if (!res.ok) {
         throw new Error(json.error || dict.toasts.genericError);
       }

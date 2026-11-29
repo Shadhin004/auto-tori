@@ -45,14 +45,15 @@ export async function POST(request: NextRequest) {
         : undefined;
 
     const sessionUser = await getSessionUser();
-    const isCompany = sessionUser?.role === "COMPANY";
-    const resolvedSellerType = sessionUser
-      ? isCompany
-        ? "dealer"
-        : "private"
-      : body.sellerType === "dealer"
-      ? "dealer"
-      : "private";
+    if (!sessionUser) {
+      return NextResponse.json(
+        { error: "Authentication required to publish a listing" },
+        { status: 401 }
+      );
+    }
+
+    const isCompany = sessionUser.role === "COMPANY";
+    const resolvedSellerType = isCompany ? "dealer" : "private";
 
     const newCar = await createCarInDb({
       plate,
@@ -110,20 +111,20 @@ export async function POST(request: NextRequest) {
         ? String(body.municipalityCode)
         : undefined,
       locationCity: String(
-        body.locationCity || sessionUser?.city || "Helsinki"
+        body.locationCity || sessionUser.city || "Helsinki"
       ),
-      region: String(body.region || sessionUser?.region || "Uusimaa"),
+      region: String(body.region || sessionUser.region || "Uusimaa"),
       sellerType: resolvedSellerType,
       sellerName: String(
         body.sellerName ||
-          (isCompany ? sessionUser?.companyName : sessionUser?.name) ||
-          "Yksityinen myyjä"
+          (isCompany ? sessionUser.companyName : sessionUser.name) ||
+          sessionUser.name
       ),
-      ownerId: sessionUser?.id,
-      dealerId: isCompany ? sessionUser?.dealerId ?? undefined : undefined,
-      dealerYId: isCompany ? sessionUser?.businessId ?? undefined : undefined,
-      phone: String(body.phone || sessionUser?.phone || "+358 40 123 4567"),
-      email: String(body.email || sessionUser?.email || "myyja@autotori.fi"),
+      ownerId: sessionUser.id,
+      dealerId: isCompany ? sessionUser.dealerId ?? undefined : undefined,
+      dealerYId: isCompany ? sessionUser.businessId ?? undefined : undefined,
+      phone: String(body.phone || sessionUser.phone || "+358 40 123 4567"),
+      email: String(body.email || sessionUser.email),
       images: Array.isArray(body.images) ? body.images : undefined,
       highlights: Array.isArray(body.highlights) ? body.highlights : undefined,
       nordicEquipment: Array.isArray(body.nordicEquipment)

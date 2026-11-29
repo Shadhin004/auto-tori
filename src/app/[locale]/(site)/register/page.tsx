@@ -28,22 +28,31 @@ export async function generateMetadata({
 
 export default async function RegisterPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
   if (!hasLocale(locale)) notFound();
 
+  const sp = await searchParams;
+  const rawNext = typeof sp.next === "string" ? sp.next : "";
+  const safeNext =
+    rawNext.startsWith(`/${locale}/`) && !rawNext.startsWith("//")
+      ? rawNext
+      : undefined;
+
   const existingUser = await getSessionUser();
   if (existingUser) {
-    redirect(`/${locale}/dashboard`);
+    redirect(safeNext || `/${locale}/dashboard`);
   }
 
   const dict = getDictionary(locale);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <AuthForm mode="register" locale={locale} dict={dict} />
+      <AuthForm mode="register" locale={locale} dict={dict} nextPath={safeNext} />
     </div>
   );
 }
