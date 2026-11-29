@@ -1197,6 +1197,9 @@ export function filtersToQueryString(filters: SearchFilters): string {
 export interface PlateLookupResult {
   found: boolean;
   plate: string;
+  jarnro?: number;
+  vinPrefix?: string;
+  vehicleClass?: string;
   make?: string;
   model?: string;
   trim?: string;
@@ -1206,17 +1209,30 @@ export interface PlateLookupResult {
   drivetrain?: DrivetrainKey;
   bodyType?: BodyTypeKey;
   engineSizeLiters?: number;
+  displacementCc?: number;
   powerKw?: number;
   powerHp?: number;
   co2Gkm?: number;
+  doors?: number;
+  seats?: number;
+  curbWeightKg?: number;
+  grossWeightKg?: number;
+  towingKg?: number;
+  latestOdometerKm?: number;
+  firstRegistrationDate?: string;
   nextInspection?: string;
   color?: ColorKey;
+  municipalityCode?: string;
+  source?: string;
   suggestedMinEur?: number;
   suggestedMaxEur?: number;
 }
 
 export const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plate">> = {
   "FIN-2024": {
+    jarnro: 9001001,
+    vinPrefix: "YV1UZH5V1P",
+    vehicleClass: "M1",
     make: "Volvo",
     model: "XC60",
     trim: "T8 Recharge AWD Ultimate",
@@ -1226,15 +1242,28 @@ export const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plat
     drivetrain: "awd",
     bodyType: "suv",
     engineSizeLiters: 2.0,
+    displacementCc: 1969,
     powerKw: 335,
     powerHp: 455,
     co2Gkm: 24,
+    doors: 5,
+    seats: 5,
+    curbWeightKg: 2150,
+    grossWeightKg: 2660,
+    towingKg: 2250,
+    latestOdometerKm: 28500,
+    firstRegistrationDate: "2023-04-12",
     nextInspection: "04/2027",
     color: "grey",
+    municipalityCode: "091",
+    source: "seed",
     suggestedMinEur: 52500,
     suggestedMaxEur: 56900,
   },
   "EV-900": {
+    jarnro: 9001002,
+    vinPrefix: "LPSVSEDEER",
+    vehicleClass: "M1",
     make: "Polestar",
     model: "2",
     trim: "Long Range Dual Motor",
@@ -1246,12 +1275,24 @@ export const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plat
     powerKw: 310,
     powerHp: 421,
     co2Gkm: 0,
+    doors: 5,
+    seats: 5,
+    curbWeightKg: 2113,
+    grossWeightKg: 2600,
+    towingKg: 1500,
+    latestOdometerKm: 14200,
+    firstRegistrationDate: "2024-02-08",
     nextInspection: "02/2028",
     color: "white",
+    municipalityCode: "049",
+    source: "seed",
     suggestedMinEur: 45500,
     suggestedMaxEur: 49900,
   },
   "VOL-450": {
+    jarnro: 9001003,
+    vinPrefix: "WVGZZZE2ZP",
+    vehicleClass: "M1",
     make: "Volkswagen",
     model: "ID.4",
     trim: "Pro 4MOTION",
@@ -1263,8 +1304,17 @@ export const DEMO_PLATES: Record<string, Omit<PlateLookupResult, "found" | "plat
     powerKw: 210,
     powerHp: 286,
     co2Gkm: 0,
+    doors: 5,
+    seats: 5,
+    curbWeightKg: 2224,
+    grossWeightKg: 2750,
+    towingKg: 1200,
+    latestOdometerKm: 31400,
+    firstRegistrationDate: "2023-08-19",
     nextInspection: "08/2027",
     color: "silver",
+    municipalityCode: "837",
+    source: "seed",
     suggestedMinEur: 36900,
     suggestedMaxEur: 41200,
   },

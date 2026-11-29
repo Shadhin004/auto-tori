@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
         parsedEngineSize !== undefined && Number.isFinite(parsedEngineSize)
           ? parsedEngineSize
           : undefined,
+      displacementCc: body.displacementCc ? Number(body.displacementCc) : undefined,
       powerKw: Number(body.powerKw) || 150,
       powerHp: Number(body.powerHp) || 204,
       batteryKwh: body.batteryKwh ? Number(body.batteryKwh) : undefined,
@@ -88,12 +89,26 @@ export async function POST(request: NextRequest) {
       registrationDate: body.registrationDate
         ? String(body.registrationDate)
         : `01/${year}`,
+      firstRegistrationDate: body.firstRegistrationDate
+        ? String(body.firstRegistrationDate)
+        : undefined,
       ownersCount: body.ownersCount ? Number(body.ownersCount) : 1,
       vatDeductible: Boolean(body.vatDeductible),
       twoSetsOfTires: body.twoSetsOfTires !== false,
       serviceBook: body.serviceBook !== false,
       towingKg: body.towingKg ? Number(body.towingKg) : 1500,
       trunkLiters: body.trunkLiters ? Number(body.trunkLiters) : 460,
+      curbWeightKg: body.curbWeightKg ? Number(body.curbWeightKg) : undefined,
+      grossWeightKg: body.grossWeightKg ? Number(body.grossWeightKg) : undefined,
+      lengthMm: body.lengthMm ? Number(body.lengthMm) : undefined,
+      widthMm: body.widthMm ? Number(body.widthMm) : undefined,
+      heightMm: body.heightMm ? Number(body.heightMm) : undefined,
+      jarnro: body.jarnro ? Number(body.jarnro) : undefined,
+      vinPrefix: body.vinPrefix ? String(body.vinPrefix) : undefined,
+      vehicleClass: body.vehicleClass ? String(body.vehicleClass) : undefined,
+      municipalityCode: body.municipalityCode
+        ? String(body.municipalityCode)
+        : undefined,
       locationCity: String(
         body.locationCity || sessionUser?.city || "Helsinki"
       ),

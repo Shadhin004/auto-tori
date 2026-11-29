@@ -83,27 +83,38 @@ model CarListing {
   transmission     String
   drivetrain       String
   bodyType         String
-  engineSizeLiters Float?
-  powerKw          Int
-  powerHp          Int
-  batteryKwh       Float?
-  wltpRangeKm      Int?
-  dcChargeKw       Int?
-  co2Gkm           Int       @default(0)
-  annualTaxEur     Int       @default(180)
-  consumption      String
-  color            String
-  doors            Int       @default(5)
-  seats            Int       @default(5)
-  nextInspection   String
-  registrationDate String
-  ownersCount      Int       @default(1)
-  vatDeductible    Boolean   @default(false)
-  twoSetsOfTires   Boolean   @default(true)
-  serviceBook      Boolean   @default(true)
-  towingKg         Int       @default(1500)
-  trunkLiters      Int       @default(450)
-  locationCity     String
+  engineSizeLiters      Float?
+  displacementCc        Int?
+  powerKw               Int
+  powerHp               Int
+  batteryKwh            Float?
+  wltpRangeKm           Int?
+  dcChargeKw            Int?
+  co2Gkm                Int           @default(0)
+  annualTaxEur          Int           @default(180)
+  consumption           String
+  color                 String
+  doors                 Int           @default(5)
+  seats                 Int           @default(5)
+  nextInspection        String
+  registrationDate      String
+  firstRegistrationDate String?
+  ownersCount           Int           @default(1)
+  vatDeductible         Boolean       @default(false)
+  twoSetsOfTires        Boolean       @default(true)
+  serviceBook           Boolean       @default(true)
+  towingKg              Int           @default(1500)
+  trunkLiters           Int           @default(450)
+  curbWeightKg          Int?
+  grossWeightKg         Int?
+  lengthMm              Int?
+  widthMm               Int?
+  heightMm              Int?
+  jarnro                Int?
+  vinPrefix             String?
+  vehicleClass          String?
+  municipalityCode      String?
+  locationCity          String
   region           String
   sellerType       String
   sellerName       String
@@ -139,6 +150,8 @@ model CarListing {
   @@index([engineSizeLiters])
   @@index([ownerId])
   @@index([status])
+  @@index([jarnro])
+  @@index([vinPrefix])
   @@index([createdAt])
 }
 
@@ -161,21 +174,96 @@ model Inquiry {
 }
 
 model PlateRegistry {
-  plate            String  @id
-  make             String
-  model            String
-  trim             String
-  year             Int
-  fuel             String
-  transmission     String
-  drivetrain       String
-  bodyType         String
-  engineSizeLiters Float?
-  powerKw          Int
-  powerHp          Int
-  co2Gkm           Int
-  nextInspection   String
-  color            String
-  suggestedMinEur  Int
-  suggestedMaxEur  Int
+  plate                 String   @id
+  jarnro                Int?
+  vinPrefix             String?
+  vehicleClass          String   @default("M1")
+  make                  String
+  model                 String
+  trim                  String
+  year                  Int
+  fuel                  String
+  transmission          String
+  drivetrain            String
+  bodyType              String
+  engineSizeLiters      Float?
+  displacementCc        Int?
+  powerKw               Int
+  powerHp               Int
+  co2Gkm                Int
+  doors                 Int?
+  seats                 Int?
+  curbWeightKg          Int?
+  grossWeightKg         Int?
+  towingKg              Int?
+  latestOdometerKm      Int?
+  firstRegistrationDate String?
+  nextInspection        String
+  color                 String
+  municipalityCode      String?
+  rawFuelCode           String?
+  rawGearboxCode        String?
+  rawBodyTypeCode       String?
+  electricHybrid        Boolean?
+  source                String   @default("seed")
+  suggestedMinEur       Int
+  suggestedMaxEur       Int
+  updatedAt             DateTime @default(now()) @updatedAt
+
+  @@index([jarnro])
+  @@index([vinPrefix])
+}
+
+/// Official Traficom Open Data schema ("Ajoneuvojen avoin data", CSV columns)
+/// Free bulk extracts exclude registration plates (`rekisteritunnus`) and key by `jarnro`.
+model TraficomVehicle {
+  jarnro                     Int      @id
+  ajoneuvoluokka             String
+  ensirekisterointipvm       String?
+  ajoneuvoryhma              Int?
+  ajoneuvonkaytto             String?
+  variantti                  String?
+  versio                     String?
+  kayttoonottopvm            String?
+  vari                       String?
+  ovienLukumaara             Int?
+  korityyppi                 String?
+  ohjaamotyyppi              Int?
+  istumapaikkojenLkm         Int?
+  omamassa                   Int?
+  teknSuurinSallKokmassa     Int?
+  tieliikSuurinSallKokmassa  Int?
+  ajonKokPituus               Int?
+  ajonLeveys                 Int?
+  ajonKorkeus                Int?
+  kayttovoima                String?
+  iskutilavuus               Int?
+  suurinNettoteho            Float?
+  sylintereidenLkm           Int?
+  ahdin                      Boolean?
+  sahkohybridi               Boolean?
+  sahkohybridinLuokka        String?
+  merkkiSelvakielinen        String
+  mallimerkinta              String?
+  vaihteisto                 String?
+  vaihteidenLkm              Int?
+  kaupallinenNimi            String?
+  voimanvalJaTehostamistapa  String?
+  tyyppihyvaksyntanro        String?
+  yksittaisKayttovoima       String?
+  kunta                      String?
+  co2                        Int?
+  matkamittarilukema         Int?
+  alue                       String?
+  valmistenumero2            String?
+  extractVersion             String?
+  importedAt                 DateTime @default(now())
+
+  @@index([valmistenumero2])
+  @@index([ajoneuvoluokka])
+  @@index([merkkiSelvakielinen, kaupallinenNimi])
+  @@index([kayttovoima])
+  @@index([kunta])
+  @@index([co2])
+  @@index([matkamittarilukema])
 }

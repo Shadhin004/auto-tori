@@ -20,6 +20,7 @@ import type {
   TransmissionKey,
 } from "./types";
 import type { PlateLookupResult } from "./cars";
+import { mapTraficomRowToNormalized } from "@/lib/traficom/mappers";
 
 function mapDbCarToListing(row: PrismaCarListing): CarListing {
   return {
@@ -38,6 +39,7 @@ function mapDbCarToListing(row: PrismaCarListing): CarListing {
     drivetrain: row.drivetrain as DrivetrainKey,
     bodyType: row.bodyType as BodyTypeKey,
     engineSizeLiters: row.engineSizeLiters ?? undefined,
+    displacementCc: row.displacementCc ?? undefined,
     powerKw: row.powerKw,
     powerHp: row.powerHp,
     batteryKwh: row.batteryKwh ?? undefined,
@@ -51,12 +53,22 @@ function mapDbCarToListing(row: PrismaCarListing): CarListing {
     seats: row.seats,
     nextInspection: row.nextInspection,
     registrationDate: row.registrationDate,
+    firstRegistrationDate: row.firstRegistrationDate ?? undefined,
     ownersCount: row.ownersCount,
     vatDeductible: row.vatDeductible,
     twoSetsOfTires: row.twoSetsOfTires,
     serviceBook: row.serviceBook,
     towingKg: row.towingKg,
     trunkLiters: row.trunkLiters,
+    curbWeightKg: row.curbWeightKg ?? undefined,
+    grossWeightKg: row.grossWeightKg ?? undefined,
+    lengthMm: row.lengthMm ?? undefined,
+    widthMm: row.widthMm ?? undefined,
+    heightMm: row.heightMm ?? undefined,
+    jarnro: row.jarnro ?? undefined,
+    vinPrefix: row.vinPrefix ?? undefined,
+    vehicleClass: row.vehicleClass ?? undefined,
+    municipalityCode: row.municipalityCode ?? undefined,
     locationCity: row.locationCity,
     region: row.region,
     sellerType: row.sellerType as SellerTypeKey,
@@ -256,6 +268,7 @@ export interface CreateCarInput {
   drivetrain: DrivetrainKey;
   bodyType: BodyTypeKey;
   engineSizeLiters?: number;
+  displacementCc?: number;
   powerKw: number;
   powerHp: number;
   batteryKwh?: number;
@@ -269,12 +282,22 @@ export interface CreateCarInput {
   seats?: number;
   nextInspection?: string;
   registrationDate?: string;
+  firstRegistrationDate?: string;
   ownersCount?: number;
   vatDeductible?: boolean;
   twoSetsOfTires?: boolean;
   serviceBook?: boolean;
   towingKg?: number;
   trunkLiters?: number;
+  curbWeightKg?: number;
+  grossWeightKg?: number;
+  lengthMm?: number;
+  widthMm?: number;
+  heightMm?: number;
+  jarnro?: number;
+  vinPrefix?: string;
+  vehicleClass?: string;
+  municipalityCode?: string;
   locationCity: string;
   region: string;
   sellerType: SellerTypeKey;
@@ -299,6 +322,15 @@ export async function createCarInDb(input: CreateCarInput): Promise<CarListing> 
     .replace(/(^-|-$)/g, "");
 
   const isElectric = input.fuel === "electric";
+  const resolvedEngineLiters = isElectric
+    ? null
+    : input.engineSizeLiters ??
+      (input.displacementCc ? Math.round(input.displacementCc / 100) / 10 : null);
+  const resolvedDisplacementCc = isElectric
+    ? null
+    : input.displacementCc ??
+      (input.engineSizeLiters ? Math.round(input.engineSizeLiters * 1000) : null);
+
   const row = await prisma.carListing.create({
     data: {
       slug: baseSlug,
@@ -317,7 +349,8 @@ export async function createCarInDb(input: CreateCarInput): Promise<CarListing> 
       transmission: input.transmission,
       drivetrain: input.drivetrain,
       bodyType: input.bodyType,
-      engineSizeLiters: isElectric ? null : input.engineSizeLiters ?? null,
+      engineSizeLiters: resolvedEngineLiters,
+      displacementCc: resolvedDisplacementCc,
       powerKw: input.powerKw,
       powerHp: input.powerHp,
       batteryKwh: input.batteryKwh ?? null,
@@ -333,12 +366,22 @@ export async function createCarInDb(input: CreateCarInput): Promise<CarListing> 
       seats: input.seats ?? 5,
       nextInspection: input.nextInspection || "06/2027",
       registrationDate: input.registrationDate || `01/${input.year}`,
+      firstRegistrationDate: input.firstRegistrationDate ?? null,
       ownersCount: input.ownersCount ?? 1,
       vatDeductible: Boolean(input.vatDeductible),
       twoSetsOfTires: input.twoSetsOfTires !== false,
       serviceBook: input.serviceBook !== false,
       towingKg: input.towingKg ?? 1500,
       trunkLiters: input.trunkLiters ?? 460,
+      curbWeightKg: input.curbWeightKg ?? null,
+      grossWeightKg: input.grossWeightKg ?? null,
+      lengthMm: input.lengthMm ?? null,
+      widthMm: input.widthMm ?? null,
+      heightMm: input.heightMm ?? null,
+      jarnro: input.jarnro ?? null,
+      vinPrefix: input.vinPrefix?.trim().toUpperCase() || null,
+      vehicleClass: input.vehicleClass?.trim().toUpperCase() || "M1",
+      municipalityCode: input.municipalityCode?.trim() || null,
       locationCity: input.locationCity.trim(),
       region: input.region.trim(),
       sellerType: input.sellerType,
@@ -479,61 +522,137 @@ export async function getDealersFromDb(
 }
 
 export async function lookupPlateFromDb(
-  rawPlate: string
+  rawPlate: string,
+  rawVin?: string,
+  rawJarnro?: number
 ): Promise<PlateLookupResult> {
   const plate = rawPlate.trim().toUpperCase();
-  const registryHit = await prisma.plateRegistry.findUnique({
-    where: { plate },
-  });
+  const vinCandidate = (rawVin ?? (plate.length >= 10 && !plate.includes("-") ? plate : ""))
+    .trim()
+    .toUpperCase();
+  const vinPrefix10 = vinCandidate ? vinCandidate.slice(0, 10) : "";
 
-  if (registryHit) {
-    return {
-      found: true,
-      plate,
-      make: registryHit.make,
-      model: registryHit.model,
-      trim: registryHit.trim,
-      year: registryHit.year,
-      fuel: registryHit.fuel as FuelKey,
-      transmission: registryHit.transmission as TransmissionKey,
-      drivetrain: registryHit.drivetrain as DrivetrainKey,
-      bodyType: registryHit.bodyType as BodyTypeKey,
-      engineSizeLiters: registryHit.engineSizeLiters ?? undefined,
-      powerKw: registryHit.powerKw,
-      powerHp: registryHit.powerHp,
-      co2Gkm: registryHit.co2Gkm,
-      nextInspection: registryHit.nextInspection,
-      color: registryHit.color as ColorKey,
-      suggestedMinEur: registryHit.suggestedMinEur,
-      suggestedMaxEur: registryHit.suggestedMaxEur,
-    };
+  if (plate) {
+    const registryHit = await prisma.plateRegistry.findUnique({
+      where: { plate },
+    });
+
+    if (registryHit) {
+      return {
+        found: true,
+        plate,
+        jarnro: registryHit.jarnro ?? undefined,
+        vinPrefix: registryHit.vinPrefix ?? undefined,
+        vehicleClass: registryHit.vehicleClass,
+        make: registryHit.make,
+        model: registryHit.model,
+        trim: registryHit.trim,
+        year: registryHit.year,
+        fuel: registryHit.fuel as FuelKey,
+        transmission: registryHit.transmission as TransmissionKey,
+        drivetrain: registryHit.drivetrain as DrivetrainKey,
+        bodyType: registryHit.bodyType as BodyTypeKey,
+        engineSizeLiters: registryHit.engineSizeLiters ?? undefined,
+        displacementCc: registryHit.displacementCc ?? undefined,
+        powerKw: registryHit.powerKw,
+        powerHp: registryHit.powerHp,
+        co2Gkm: registryHit.co2Gkm,
+        doors: registryHit.doors ?? undefined,
+        seats: registryHit.seats ?? undefined,
+        curbWeightKg: registryHit.curbWeightKg ?? undefined,
+        grossWeightKg: registryHit.grossWeightKg ?? undefined,
+        towingKg: registryHit.towingKg ?? undefined,
+        latestOdometerKm: registryHit.latestOdometerKm ?? undefined,
+        firstRegistrationDate: registryHit.firstRegistrationDate ?? undefined,
+        nextInspection: registryHit.nextInspection,
+        color: registryHit.color as ColorKey,
+        municipalityCode: registryHit.municipalityCode ?? undefined,
+        source: registryHit.source,
+        suggestedMinEur: registryHit.suggestedMinEur,
+        suggestedMaxEur: registryHit.suggestedMaxEur,
+      };
+    }
+
+    const existingCar = await prisma.carListing.findFirst({
+      where: { plate },
+    });
+
+    if (existingCar) {
+      return {
+        found: true,
+        plate,
+        jarnro: existingCar.jarnro ?? undefined,
+        vinPrefix: existingCar.vinPrefix ?? undefined,
+        vehicleClass: existingCar.vehicleClass ?? undefined,
+        make: existingCar.make,
+        model: existingCar.model,
+        trim: existingCar.trim,
+        year: existingCar.year,
+        fuel: existingCar.fuel as FuelKey,
+        transmission: existingCar.transmission as TransmissionKey,
+        drivetrain: existingCar.drivetrain as DrivetrainKey,
+        bodyType: existingCar.bodyType as BodyTypeKey,
+        engineSizeLiters: existingCar.engineSizeLiters ?? undefined,
+        displacementCc: existingCar.displacementCc ?? undefined,
+        powerKw: existingCar.powerKw,
+        powerHp: existingCar.powerHp,
+        co2Gkm: existingCar.co2Gkm,
+        doors: existingCar.doors,
+        seats: existingCar.seats,
+        curbWeightKg: existingCar.curbWeightKg ?? undefined,
+        grossWeightKg: existingCar.grossWeightKg ?? undefined,
+        towingKg: existingCar.towingKg,
+        firstRegistrationDate: existingCar.firstRegistrationDate ?? undefined,
+        nextInspection: existingCar.nextInspection,
+        color: existingCar.color as ColorKey,
+        municipalityCode: existingCar.municipalityCode ?? undefined,
+        source: "listing",
+        suggestedMinEur: Math.round((existingCar.priceEur * 0.94) / 100) * 100,
+        suggestedMaxEur: Math.round((existingCar.priceEur * 1.06) / 100) * 100,
+      };
+    }
   }
 
-  const existingCar = await prisma.carListing.findFirst({
-    where: { plate },
-  });
+  // Fallback to official Traficom Open Data extract table (`valmistenumero2` / `jarnro`)
+  if (rawJarnro || vinPrefix10) {
+    const traficomHit = rawJarnro
+      ? await prisma.traficomVehicle.findUnique({ where: { jarnro: rawJarnro } })
+      : await prisma.traficomVehicle.findFirst({
+          where: { valmistenumero2: vinPrefix10 },
+        });
 
-  if (existingCar) {
-    return {
-      found: true,
-      plate,
-      make: existingCar.make,
-      model: existingCar.model,
-      trim: existingCar.trim,
-      year: existingCar.year,
-      fuel: existingCar.fuel as FuelKey,
-      transmission: existingCar.transmission as TransmissionKey,
-      drivetrain: existingCar.drivetrain as DrivetrainKey,
-      bodyType: existingCar.bodyType as BodyTypeKey,
-      engineSizeLiters: existingCar.engineSizeLiters ?? undefined,
-      powerKw: existingCar.powerKw,
-      powerHp: existingCar.powerHp,
-      co2Gkm: existingCar.co2Gkm,
-      nextInspection: existingCar.nextInspection,
-      color: existingCar.color as ColorKey,
-      suggestedMinEur: Math.round((existingCar.priceEur * 0.94) / 100) * 100,
-      suggestedMaxEur: Math.round((existingCar.priceEur * 1.06) / 100) * 100,
-    };
+    if (traficomHit) {
+      const normalized = mapTraficomRowToNormalized(traficomHit);
+      return {
+        found: true,
+        plate: plate || `TR-${traficomHit.jarnro}`,
+        jarnro: normalized.jarnro ?? undefined,
+        vinPrefix: normalized.vinPrefix ?? undefined,
+        vehicleClass: normalized.vehicleClass,
+        make: normalized.make,
+        model: normalized.model,
+        trim: normalized.trim,
+        year: normalized.year,
+        fuel: normalized.fuel,
+        transmission: normalized.transmission,
+        drivetrain: normalized.drivetrain,
+        bodyType: normalized.bodyType,
+        engineSizeLiters: normalized.engineSizeLiters ?? undefined,
+        displacementCc: normalized.displacementCc ?? undefined,
+        powerKw: normalized.powerKw,
+        powerHp: normalized.powerHp,
+        co2Gkm: normalized.co2Gkm,
+        doors: normalized.doors ?? undefined,
+        seats: normalized.seats ?? undefined,
+        curbWeightKg: normalized.curbWeightKg ?? undefined,
+        grossWeightKg: normalized.grossWeightKg ?? undefined,
+        latestOdometerKm: normalized.latestOdometerKm ?? undefined,
+        firstRegistrationDate: normalized.firstRegistrationDate ?? undefined,
+        color: normalized.color,
+        municipalityCode: normalized.municipalityCode ?? undefined,
+        source: "traficom_extract",
+      };
+    }
   }
 
   return { found: false, plate };
