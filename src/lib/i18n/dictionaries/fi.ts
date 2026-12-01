@@ -274,6 +274,8 @@ const fi = {
     marketGuide: "Markkinahinta-suositus vastaaville",
     selectPresetPhotos: "Valitse esimerkkikuvat tai lataa omat",
     uploadPhotos: "Lisää omia kuvia (paikallinen esikatselu)",
+    selectPlaceholder: "Valitse...",
+    missingFieldsError: "Täytä kaikki pakolliset ajoneuvon tiedot ja hinta ennen julkaisua.",
   },
   valuation: {
     eyebrow: "Auton hinta-arvio",

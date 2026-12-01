@@ -26,16 +26,49 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const make = String(body.make || "").trim();
     const model = String(body.model || "").trim();
-    const year = Number(body.year) || 2022;
-    const priceEur = Number(body.priceEur) || 25000;
-    const plate = String(body.plate || "FIN-999").trim().toUpperCase();
+    const parsedYear = Number(body.year);
+    const parsedPriceEur = Number(body.priceEur);
+    const parsedMileageKm =
+      body.mileageKm !== undefined && body.mileageKm !== null && body.mileageKm !== ""
+        ? Number(body.mileageKm)
+        : NaN;
+    const parsedPowerHp =
+      body.powerHp !== undefined && body.powerHp !== null && body.powerHp !== ""
+        ? Number(body.powerHp)
+        : NaN;
+    const parsedPowerKw =
+      body.powerKw !== undefined && body.powerKw !== null && body.powerKw !== ""
+        ? Number(body.powerKw)
+        : Number.isFinite(parsedPowerHp)
+        ? Math.round(parsedPowerHp * 0.735)
+        : NaN;
+    const plate = String(body.plate || "").trim().toUpperCase() || "FIN-2026";
 
-    if (!make || !model) {
+    if (
+      !make ||
+      !model ||
+      !Number.isFinite(parsedYear) ||
+      parsedYear < 1950 ||
+      !Number.isFinite(parsedPriceEur) ||
+      parsedPriceEur <= 0 ||
+      !Number.isFinite(parsedMileageKm) ||
+      parsedMileageKm < 0 ||
+      !body.fuel ||
+      !body.transmission ||
+      !body.drivetrain ||
+      !body.bodyType
+    ) {
       return NextResponse.json(
-        { error: "Make and model are required" },
+        { error: "Required vehicle specifications and price are missing" },
         { status: 400 }
       );
     }
+
+    const year = Math.round(parsedYear);
+    const priceEur = Math.round(parsedPriceEur);
+    const mileageKm = Math.round(parsedMileageKm);
+    const powerHp = Number.isFinite(parsedPowerHp) && parsedPowerHp > 0 ? Math.round(parsedPowerHp) : 150;
+    const powerKw = Number.isFinite(parsedPowerKw) && parsedPowerKw > 0 ? Math.round(parsedPowerKw) : Math.round(powerHp * 0.735);
 
     const parsedEngineSize =
       body.engineSizeLiters !== undefined &&
@@ -62,18 +95,18 @@ export async function POST(request: NextRequest) {
       trim: body.trim ? String(body.trim) : "Standard",
       year,
       priceEur,
-      mileageKm: Number(body.mileageKm) || 45000,
-      fuel: body.fuel || "electric",
-      transmission: body.transmission || "automatic",
-      drivetrain: body.drivetrain || "awd",
-      bodyType: body.bodyType || "suv",
+      mileageKm,
+      fuel: body.fuel,
+      transmission: body.transmission,
+      drivetrain: body.drivetrain,
+      bodyType: body.bodyType,
       engineSizeLiters:
         parsedEngineSize !== undefined && Number.isFinite(parsedEngineSize)
           ? parsedEngineSize
           : undefined,
       displacementCc: body.displacementCc ? Number(body.displacementCc) : undefined,
-      powerKw: Number(body.powerKw) || 150,
-      powerHp: Number(body.powerHp) || 204,
+      powerKw,
+      powerHp,
       batteryKwh: body.batteryKwh ? Number(body.batteryKwh) : undefined,
       wltpRangeKm: body.wltpRangeKm ? Number(body.wltpRangeKm) : undefined,
       dcChargeKw: body.dcChargeKw ? Number(body.dcChargeKw) : undefined,

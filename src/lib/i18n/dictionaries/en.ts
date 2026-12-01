@@ -274,6 +274,8 @@ const en = {
     marketGuide: "Recommended Finnish market range",
     selectPresetPhotos: "Choose sample gallery photos or upload yours",
     uploadPhotos: "Add your own photos (local preview)",
+    selectPlaceholder: "Select...",
+    missingFieldsError: "Please complete all required vehicle details and price before publishing.",
   },
   valuation: {
     eyebrow: "Car Price Valuation",

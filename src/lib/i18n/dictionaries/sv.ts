@@ -274,6 +274,8 @@ const sv = {
     marketGuide: "Rekommenderat marknadspris för motsvarande",
     selectPresetPhotos: "Välj exempelbilder eller ladda upp egna",
     uploadPhotos: "Lägg till egna bilder (lokal förhandsvisning)",
+    selectPlaceholder: "Välj...",
+    missingFieldsError: "Fyll i alla obligatoriska fordonsuppgifter och pris innan publicering.",
   },
   valuation: {
     eyebrow: "Bilvärdering",

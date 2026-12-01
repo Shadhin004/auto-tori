@@ -28,8 +28,8 @@ export function ValuationCalculator({
 }) {
   const [make, setMake] = useState("Volvo");
   const [model, setModel] = useState("XC60");
-  const [year, setYear] = useState(2021);
-  const [mileageKm, setMileageKm] = useState(65000);
+  const [year, setYear] = useState("2021");
+  const [mileageKm, setMileageKm] = useState("65000");
   const [fuel, setFuel] = useState<FuelKey>("plugin_hybrid");
   const [condition, setCondition] = useState<"excellent" | "good" | "fair">("good");
   const [loading, setLoading] = useState(false);
@@ -65,11 +65,32 @@ export function ValuationCalculator({
   };
 
   useEffect(() => {
+    const parsedYear = Number(year);
+    const parsedMileage = Number(mileageKm);
+    if (
+      !year.trim() ||
+      !mileageKm.trim() ||
+      !Number.isFinite(parsedYear) ||
+      parsedYear < 1980 ||
+      parsedYear > 2030 ||
+      !Number.isFinite(parsedMileage) ||
+      parsedMileage < 0
+    ) {
+      return;
+    }
+
     const controller = new AbortController();
     fetch("/api/valuation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ make, model, year, mileageKm, fuel, condition }),
+      body: JSON.stringify({
+        make,
+        model,
+        year: parsedYear,
+        mileageKm: parsedMileage,
+        fuel,
+        condition,
+      }),
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -132,10 +153,9 @@ export function ValuationCalculator({
             </label>
             <input
               type="number"
-              min={2005}
-              max={2026}
+              placeholder="2021"
               value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
+              onChange={(e) => setYear(e.target.value)}
               className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
             />
           </div>
@@ -147,8 +167,9 @@ export function ValuationCalculator({
             <input
               type="number"
               step={5000}
+              placeholder="65000"
               value={mileageKm}
-              onChange={(e) => setMileageKm(Number(e.target.value))}
+              onChange={(e) => setMileageKm(e.target.value)}
               className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
             />
           </div>
@@ -202,7 +223,14 @@ export function ValuationCalculator({
           type="button"
           disabled={loading}
           onClick={() =>
-            void fetchValuation({ make, model, year, mileageKm, fuel, condition })
+            void fetchValuation({
+              make,
+              model,
+              year: Number(year) || 2021,
+              mileageKm: Number(mileageKm) || 0,
+              fuel,
+              condition,
+            })
           }
           className="w-full rounded-xl bg-fjord px-5 py-3 text-sm font-semibold text-white hover:bg-fjord-dark transition-colors disabled:opacity-50"
         >
@@ -214,7 +242,7 @@ export function ValuationCalculator({
         <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-fjord">
           <span className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4" />
-            {make} {model} ({year})
+            {make} {model} ({year || "—"})
           </span>
           {valuation.comparablesCount !== undefined && (
             <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted tabular-nums">

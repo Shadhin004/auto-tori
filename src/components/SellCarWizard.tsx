@@ -70,38 +70,32 @@ export function SellCarWizard({
   const [lookupStatus, setLookupStatus] = useState<"idle" | "found" | "manual">("idle");
   const [lookupLoading, setLookupLoading] = useState(false);
 
-  const [make, setMake] = useState("Volvo");
-  const [model, setModel] = useState("XC60");
-  const [trim, setTrim] = useState("T8 Recharge AWD");
-  const [year, setYear] = useState(2022);
-  const [mileageKm, setMileageKm] = useState(48000);
-  const [fuel, setFuel] = useState<FuelKey>("plugin_hybrid");
-  const [transmission, setTransmission] = useState<TransmissionKey>("automatic");
-  const [drivetrain, setDrivetrain] = useState<DrivetrainKey>("awd");
-  const [bodyType, setBodyType] = useState<BodyTypeKey>("suv");
-  const [color, setColor] = useState<ColorKey>("grey");
-  const [engineSizeLiters, setEngineSizeLiters] = useState<string>("2.0");
-  const [powerHp, setPowerHp] = useState(340);
-  const [nextInspection, setNextInspection] = useState("08/2027");
-  const [twoSetsOfTires, setTwoSetsOfTires] = useState(true);
-  const [serviceBook, setServiceBook] = useState(true);
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [trim, setTrim] = useState("");
+  const [year, setYear] = useState("");
+  const [mileageKm, setMileageKm] = useState("");
+  const [fuel, setFuel] = useState<FuelKey | "">("");
+  const [transmission, setTransmission] = useState<TransmissionKey | "">("");
+  const [drivetrain, setDrivetrain] = useState<DrivetrainKey | "">("");
+  const [bodyType, setBodyType] = useState<BodyTypeKey | "">("");
+  const [color, setColor] = useState<ColorKey | "">("");
+  const [engineSizeLiters, setEngineSizeLiters] = useState("");
+  const [powerHp, setPowerHp] = useState("");
+  const [nextInspection, setNextInspection] = useState("");
+  const [twoSetsOfTires, setTwoSetsOfTires] = useState(false);
+  const [serviceBook, setServiceBook] = useState(false);
   const [vatDeductible, setVatDeductible] = useState(false);
 
-  const [nordicEquipment, setNordicEquipment] = useState<string[]>([
-    "Webasto / Eberspächer",
-    "Kahdet renkaat vanteineen",
-  ]);
+  const [nordicEquipment, setNordicEquipment] = useState<string[]>([]);
   const [description, setDescription] = useState("");
 
-  const [selectedPhotos, setSelectedPhotos] = useState<string[]>([
-    "/cars/suv-harbor.jpg",
-    "/cars/interior-nordic.jpg",
-  ]);
-  const [priceEur, setPriceEur] = useState(initialPrice || 38900);
-  const [locationCity, setLocationCity] = useState(
-    currentUser.city || "Helsinki"
+  const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
+  const [priceEur, setPriceEur] = useState(
+    initialPrice ? String(initialPrice) : ""
   );
-  const [region, setRegion] = useState(currentUser.region || "Uusimaa");
+  const [locationCity, setLocationCity] = useState(currentUser.city || "");
+  const [region, setRegion] = useState(currentUser.region || "");
   const [sellerType, setSellerType] = useState<"private" | "dealer">(
     currentUser.role === "COMPANY" ? "dealer" : "private"
   );
@@ -115,8 +109,20 @@ export function SellCarWizard({
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
 
   const suggestedPrice = useMemo(() => {
-    const age = Math.max(0, 2026 - year);
-    const base = 54000 - age * 4100 - Math.round(mileageKm / 1000) * 140;
+    const parsedYear = Number(year);
+    const parsedMileage = Number(mileageKm);
+    if (
+      !year.trim() ||
+      !mileageKm.trim() ||
+      !Number.isFinite(parsedYear) ||
+      parsedYear < 1970 ||
+      !Number.isFinite(parsedMileage) ||
+      parsedMileage < 0
+    ) {
+      return null;
+    }
+    const age = Math.max(0, 2026 - parsedYear);
+    const base = 54000 - age * 4100 - Math.round(parsedMileage / 1000) * 140;
     const min = Math.max(4500, Math.round((base * 0.92) / 100) * 100);
     const max = Math.max(min + 2000, Math.round((base * 1.08) / 100) * 100);
     return { min, max };
@@ -134,7 +140,10 @@ export function SellCarWizard({
         if (data.make) setMake(data.make);
         if (data.model) setModel(data.model);
         if (data.trim) setTrim(data.trim);
-        if (data.year) setYear(data.year);
+        if (data.year !== undefined) setYear(String(data.year));
+        if (data.latestOdometerKm !== undefined) {
+          setMileageKm(String(data.latestOdometerKm));
+        }
         if (data.fuel) setFuel(data.fuel);
         if (data.transmission) setTransmission(data.transmission);
         if (data.drivetrain) setDrivetrain(data.drivetrain);
@@ -144,12 +153,14 @@ export function SellCarWizard({
         } else if (data.fuel === "electric") {
           setEngineSizeLiters("");
         }
-        if (data.powerHp) setPowerHp(data.powerHp);
+        if (data.powerHp !== undefined) setPowerHp(String(data.powerHp));
         if (data.nextInspection) setNextInspection(data.nextInspection);
         if (data.color) setColor(data.color);
         if (data.suggestedMinEur && data.suggestedMaxEur) {
           setPriceEur(
-            Math.round((data.suggestedMinEur + data.suggestedMaxEur) / 2)
+            String(
+              Math.round((data.suggestedMinEur + data.suggestedMaxEur) / 2)
+            )
           );
         }
         setLookupStatus("found");
@@ -183,48 +194,90 @@ export function SellCarWizard({
   };
 
   const handlePublish = async () => {
+    const parsedYear = Number(year);
+    const parsedMileage = Number(mileageKm);
+    const parsedPowerHp = Number(powerHp);
+    const parsedPrice = Number(priceEur);
+
+    if (
+      !make.trim() ||
+      !model.trim() ||
+      !year.trim() ||
+      !Number.isFinite(parsedYear) ||
+      parsedYear < 1950 ||
+      !mileageKm.trim() ||
+      !Number.isFinite(parsedMileage) ||
+      parsedMileage < 0 ||
+      !bodyType
+    ) {
+      toast.error(dict.sell.missingFieldsError);
+      setStep(0);
+      return;
+    }
+
+    if (!fuel || !transmission || !drivetrain || !color || !powerHp.trim() || !Number.isFinite(parsedPowerHp) || parsedPowerHp <= 0) {
+      toast.error(dict.sell.missingFieldsError);
+      setStep(1);
+      return;
+    }
+
+    if (
+      !priceEur.trim() ||
+      !Number.isFinite(parsedPrice) ||
+      parsedPrice <= 0 ||
+      !locationCity.trim() ||
+      !region.trim() ||
+      !sellerName.trim() ||
+      !phone.trim() ||
+      !email.trim()
+    ) {
+      toast.error(dict.sell.missingFieldsError);
+      setStep(3);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/cars", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          plate: plate || "FIN-2026",
-          make,
-          model,
-          trim,
-          year,
-          mileageKm,
+          plate: plate.trim() || undefined,
+          make: make.trim(),
+          model: model.trim(),
+          trim: trim.trim() || undefined,
+          year: Math.round(parsedYear),
+          mileageKm: Math.round(parsedMileage),
           fuel,
           transmission,
           drivetrain,
           bodyType,
           color,
           engineSizeLiters:
-            fuel !== "electric" && engineSizeLiters
+            fuel !== "electric" && engineSizeLiters.trim()
               ? Number(engineSizeLiters)
               : undefined,
-          powerKw: Math.round(powerHp * 0.735),
-          powerHp,
-          nextInspection,
+          powerKw: Math.round(parsedPowerHp * 0.735),
+          powerHp: Math.round(parsedPowerHp),
+          nextInspection: nextInspection.trim() || undefined,
           twoSetsOfTires,
           serviceBook,
           vatDeductible,
           nordicEquipment,
           description:
-            description ||
-            `${make} ${model} ${trim} (${year}), ${mileageKm} km.`,
+            description.trim() ||
+            `${make} ${model}${trim ? ` ${trim}` : ""} (${parsedYear}), ${parsedMileage} km.`,
           images:
             selectedPhotos.length > 0
               ? selectedPhotos
-              : ["/cars/suv-harbor.jpg"],
-          priceEur,
-          locationCity,
-          region,
+              : undefined,
+          priceEur: Math.round(parsedPrice),
+          locationCity: locationCity.trim(),
+          region: region.trim(),
           sellerType,
-          sellerName: sellerName || "Autotori Myyjä",
-          phone: phone || "+358 40 555 1234",
-          email: email || "myyja@autotori.fi",
+          sellerName: sellerName.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
           highlights: nordicEquipment.slice(0, 4),
         }),
       });
@@ -328,7 +381,7 @@ export function SellCarWizard({
                     type="text"
                     value={plate}
                     onChange={(e) => setPlate(e.target.value.toUpperCase())}
-                    placeholder="FIN-2024"
+                    placeholder="ABC-123"
                     className="w-full px-3.5 py-2.5 font-mono text-base font-bold uppercase tracking-wider text-ink focus:outline-none"
                   />
                 </div>
@@ -365,10 +418,14 @@ export function SellCarWizard({
                   onChange={(e) => {
                     const nextMake = e.target.value;
                     setMake(nextMake);
-                    setModel((MAKES_AND_MODELS[nextMake] ?? [""])[0]);
+                    setModel("");
                   }}
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
                 >
+                  <option value="">{dict.sell.selectPlaceholder}</option>
+                  {make && !(make in MAKES_AND_MODELS) && (
+                    <option value={make}>{make}</option>
+                  )}
                   {Object.keys(MAKES_AND_MODELS).map((m) => (
                     <option key={m} value={m}>
                       {m}
@@ -383,10 +440,19 @@ export function SellCarWizard({
                 </label>
                 <input
                   type="text"
+                  list="sell-model-suggestions"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
+                  placeholder="XC60, Corolla, Model 3..."
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
                 />
+                {make && MAKES_AND_MODELS[make] && (
+                  <datalist id="sell-model-suggestions">
+                    {MAKES_AND_MODELS[make].map((mod) => (
+                      <option key={mod} value={mod} />
+                    ))}
+                  </datalist>
+                )}
               </div>
 
               <div>
@@ -397,6 +463,7 @@ export function SellCarWizard({
                   type="text"
                   value={trim}
                   onChange={(e) => setTrim(e.target.value)}
+                  placeholder="Business, M Sport, Long Range..."
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
                 />
               </div>
@@ -408,7 +475,8 @@ export function SellCarWizard({
                 <input
                   type="number"
                   value={year}
-                  onChange={(e) => setYear(Number(e.target.value))}
+                  onChange={(e) => setYear(e.target.value)}
+                  placeholder="2023"
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
                 />
               </div>
@@ -421,7 +489,8 @@ export function SellCarWizard({
                   type="number"
                   step={1000}
                   value={mileageKm}
-                  onChange={(e) => setMileageKm(Number(e.target.value))}
+                  onChange={(e) => setMileageKm(e.target.value)}
+                  placeholder="45000"
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
                 />
               </div>
@@ -432,9 +501,10 @@ export function SellCarWizard({
                 </label>
                 <select
                   value={bodyType}
-                  onChange={(e) => setBodyType(e.target.value as BodyTypeKey)}
+                  onChange={(e) => setBodyType(e.target.value as BodyTypeKey | "")}
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
                 >
+                  <option value="">{dict.sell.selectPlaceholder}</option>
                   {BODY_TYPE_KEYS.map((b) => (
                     <option key={b} value={b}>
                       {dict.enums.bodyType[b]}
@@ -455,9 +525,16 @@ export function SellCarWizard({
               </label>
               <select
                 value={fuel}
-                onChange={(e) => setFuel(e.target.value as FuelKey)}
+                onChange={(e) => {
+                  const nextFuel = e.target.value as FuelKey | "";
+                  setFuel(nextFuel);
+                  if (nextFuel === "electric") {
+                    setEngineSizeLiters("");
+                  }
+                }}
                 className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
               >
+                <option value="">{dict.sell.selectPlaceholder}</option>
                 {FUEL_KEYS.map((f) => (
                   <option key={f} value={f}>
                     {dict.enums.fuel[f]}
@@ -473,10 +550,11 @@ export function SellCarWizard({
               <select
                 value={transmission}
                 onChange={(e) =>
-                  setTransmission(e.target.value as TransmissionKey)
+                  setTransmission(e.target.value as TransmissionKey | "")
                 }
                 className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
               >
+                <option value="">{dict.sell.selectPlaceholder}</option>
                 {TRANSMISSION_KEYS.map((t) => (
                   <option key={t} value={t}>
                     {dict.enums.transmission[t]}
@@ -491,9 +569,12 @@ export function SellCarWizard({
               </label>
               <select
                 value={drivetrain}
-                onChange={(e) => setDrivetrain(e.target.value as DrivetrainKey)}
+                onChange={(e) =>
+                  setDrivetrain(e.target.value as DrivetrainKey | "")
+                }
                 className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
               >
+                <option value="">{dict.sell.selectPlaceholder}</option>
                 {DRIVETRAIN_KEYS.map((d) => (
                   <option key={d} value={d}>
                     {dict.enums.drivetrain[d]}
@@ -508,9 +589,10 @@ export function SellCarWizard({
               </label>
               <select
                 value={color}
-                onChange={(e) => setColor(e.target.value as ColorKey)}
+                onChange={(e) => setColor(e.target.value as ColorKey | "")}
                 className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
               >
+                <option value="">{dict.sell.selectPlaceholder}</option>
                 {COLOR_KEYS.map((c) => (
                   <option key={c} value={c}>
                     {dict.enums.color[c]}
@@ -526,8 +608,6 @@ export function SellCarWizard({
               <input
                 type="number"
                 step="0.1"
-                min="0"
-                max="8"
                 disabled={fuel === "electric"}
                 value={fuel === "electric" ? "" : engineSizeLiters}
                 onChange={(e) => setEngineSizeLiters(e.target.value)}
@@ -543,7 +623,8 @@ export function SellCarWizard({
               <input
                 type="number"
                 value={powerHp}
-                onChange={(e) => setPowerHp(Number(e.target.value))}
+                onChange={(e) => setPowerHp(e.target.value)}
+                placeholder="204"
                 className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
               />
             </div>
@@ -647,8 +728,9 @@ export function SellCarWizard({
                   {dict.sell.marketGuide}
                 </div>
                 <div className="text-xl font-extrabold text-ink tabular-nums mt-1">
-                  {formatEur(suggestedPrice.min, locale)} –{" "}
-                  {formatEur(suggestedPrice.max, locale)}
+                  {suggestedPrice
+                    ? `${formatEur(suggestedPrice.min, locale)} – ${formatEur(suggestedPrice.max, locale)}`
+                    : "—"}
                 </div>
               </div>
               <div>
@@ -659,7 +741,8 @@ export function SellCarWizard({
                   type="number"
                   step={100}
                   value={priceEur}
-                  onChange={(e) => setPriceEur(Number(e.target.value))}
+                  onChange={(e) => setPriceEur(e.target.value)}
+                  placeholder="29900"
                   className="w-full rounded-xl border border-hairline bg-surface px-4 py-2.5 text-lg font-bold text-fjord tabular-nums"
                 />
               </div>
@@ -745,6 +828,7 @@ export function SellCarWizard({
                   onChange={(e) => setRegion(e.target.value)}
                   className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
                 >
+                  <option value="">{dict.sell.selectPlaceholder}</option>
                   {FINNISH_REGIONS.map((r) => (
                     <option key={r} value={r}>
                       {r}
@@ -780,30 +864,40 @@ export function SellCarWizard({
         {/* STEP 4: Preview & Publish */}
         {step === 4 && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            <div className="md:col-span-5 relative aspect-[16/10] overflow-hidden rounded-2xl border border-hairline bg-subtle">
-              <Image
-                src={selectedPhotos[0] || "/cars/suv-harbor.jpg"}
-                alt={`${make} ${model}`}
-                fill
-                sizes="400px"
-                className="object-cover"
-              />
+            <div className="md:col-span-5 relative aspect-[16/10] overflow-hidden rounded-2xl border border-hairline bg-subtle flex items-center justify-center text-xs text-muted">
+              {selectedPhotos[0] ? (
+                <Image
+                  src={selectedPhotos[0]}
+                  alt={`${make || "Vehicle"} ${model}`}
+                  fill
+                  sizes="400px"
+                  className="object-cover"
+                />
+              ) : (
+                <span>—</span>
+              )}
             </div>
             <div className="md:col-span-7 space-y-3">
               <span className="fin-plate">
                 <span className="fin-plate-band">FIN</span>
-                <span className="fin-plate-code">{plate || "FIN-2026"}</span>
+                <span className="fin-plate-code">{plate || "—"}</span>
               </span>
               <h3 className="text-2xl font-extrabold text-ink">
-                {make} {model} {trim}
+                {[make, model, trim].filter(Boolean).join(" ") || "—"}
               </h3>
               <div className="text-2xl font-extrabold text-fjord tabular-nums">
-                {formatEur(priceEur, locale)}
+                {priceEur && Number(priceEur) > 0
+                  ? formatEur(Number(priceEur), locale)
+                  : "—"}
               </div>
               <p className="text-sm text-muted">
-                {year} · {mileageKm.toLocaleString()} km ·{" "}
-                {dict.enums.fuel[fuel]} · {dict.enums.transmission[transmission]} ·{" "}
-                {locationCity}, {region}
+                {year || "—"} ·{" "}
+                {mileageKm !== "" && Number.isFinite(Number(mileageKm))
+                  ? `${Number(mileageKm).toLocaleString()} km`
+                  : "—"}{" "}
+                · {fuel ? dict.enums.fuel[fuel] : "—"} ·{" "}
+                {transmission ? dict.enums.transmission[transmission] : "—"} ·{" "}
+                {[locationCity, region].filter(Boolean).join(", ") || "—"}
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {nordicEquipment.map((eq) => (
