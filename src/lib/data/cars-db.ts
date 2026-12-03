@@ -21,6 +21,7 @@ import type {
 } from "./types";
 import type { PlateLookupResult } from "./cars";
 import { mapTraficomRowToNormalized } from "@/lib/traficom/mappers";
+import { deleteCarImagesFromR2 } from "@/lib/r2";
 
 function mapDbCarToListing(row: PrismaCarListing): CarListing {
   return {
@@ -475,6 +476,7 @@ export async function deleteCarFromDb(slug: string): Promise<boolean> {
   });
   if (!existing) return false;
   await prisma.carListing.delete({ where: { id: existing.id } });
+  void deleteCarImagesFromR2(existing.images);
   return true;
 }
 

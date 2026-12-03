@@ -11,6 +11,10 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
+  Loader2,
+  X,
+  Star,
+  ImagePlus,
 } from "lucide-react";
 import {
   BODY_TYPE_KEYS,
@@ -31,17 +35,35 @@ import type { SafeUser } from "@/lib/auth";
 import { formatEur, type Dictionary } from "@/lib/i18n";
 import { useToast } from "./ToastProvider";
 
-const PRESET_PHOTOS = [
-  "/cars/suv-harbor.jpg",
-  "/cars/ev-villa.jpg",
-  "/cars/wagon-coast.jpg",
-  "/cars/ev-showroom.jpg",
-  "/cars/sedan-winter.jpg",
-  "/cars/crossover-forest.jpg",
-  "/cars/hatchback-city.jpg",
-  "/cars/copper-ev.jpg",
-  "/cars/interior-nordic.jpg",
-];
+const MAX_PHOTOS = 8;
+
+async function optimizeImageFileForUpload(file: File): Promise<File> {
+  if (file.size <= 1.8 * 1024 * 1024 || typeof document === "undefined") {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxEdge = 1920;
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.86)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const cleanBase = file.name.replace(/\.[^.]+$/, "") || "vehicle";
+    return new File([blob], `${cleanBase}.webp`, { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
 
 const NORDIC_OPTIONS = [
   "Webasto / Eberspächer",
@@ -105,6 +127,8 @@ export function SellCarWizard({
   const [phone, setPhone] = useState(currentUser.phone || "");
   const [email, setEmail] = useState(currentUser.email);
 
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
 
@@ -180,17 +204,93 @@ export function SellCarWizard({
     );
   };
 
-  const togglePresetPhoto = (src: string) => {
-    setSelectedPhotos((prev) =>
-      prev.includes(src) ? prev.filter((p) => p !== src) : [...prev, src]
-    );
+  const uploadImageFiles = async (rawFiles: File[]) => {
+    const remainingSlots = MAX_PHOTOS - selectedPhotos.length;
+    if (remainingSlots <= 0) return;
+    const picked = rawFiles
+      .filter((f) => f.type.startsWith("image/"))
+      .slice(0, remainingSlots);
+    if (picked.length === 0) return;
+
+    setUploadingPhotos(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of picked) {
+        const prepared = await optimizeImageFileForUpload(file);
+        const formData = new FormData();
+        formData.append("files", prepared);
+
+        const res = await fetch("/api/uploads", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          toast.error(data.error || dict.auth.loginRequiredNotice);
+          router.push(
+            `/${locale}/login?next=${encodeURIComponent(`/${locale}/sell`)}`
+          );
+          return;
+        }
+        if (!res.ok) {
+          throw new Error(data.error || dict.sell.uploadFailed);
+        }
+        if (Array.isArray(data.urls)) {
+          uploadedUrls.push(...data.urls);
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        setSelectedPhotos((prev) =>
+          [...prev, ...uploadedUrls].slice(0, MAX_PHOTOS)
+        );
+        toast.success(dict.sell.uploadSuccess);
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : dict.sell.uploadFailed
+      );
+    } finally {
+      setUploadingPhotos(false);
+    }
   };
 
-  const handleLocalFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
-    const urls = files.map((file) => URL.createObjectURL(file));
-    setSelectedPhotos((prev) => [...urls, ...prev].slice(0, 8));
+    e.target.value = "";
+    if (files.length > 0) {
+      void uploadImageFiles(files);
+    }
+  };
+
+  const handleDropPhotos = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (files.length > 0) {
+      void uploadImageFiles(files);
+    }
+  };
+
+  const handleSetCoverPhoto = (idx: number) => {
+    setSelectedPhotos((prev) => {
+      if (idx <= 0 || idx >= prev.length) return prev;
+      const picked = prev[idx];
+      return [picked, ...prev.filter((_, i) => i !== idx)];
+    });
+  };
+
+  const handleRemovePhoto = async (url: string) => {
+    setSelectedPhotos((prev) => prev.filter((item) => item !== url));
+    try {
+      await fetch("/api/uploads", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+    } catch {
+      // Ignore cleanup failure for already removed preview item
+    }
   };
 
   const handlePublish = async () => {
@@ -748,48 +848,112 @@ export function SellCarWizard({
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-ink">
-                  {dict.sell.selectPresetPhotos}
+                  {dict.sell.selectPresetPhotos} ({selectedPhotos.length}/
+                  {MAX_PHOTOS})
                 </h3>
-                <label className="inline-flex items-center gap-2 rounded-xl border border-hairline bg-canvas px-3.5 py-2 text-xs font-semibold text-ink cursor-pointer hover:border-fjord">
-                  <Upload className="h-3.5 w-3.5 text-fjord" />
-                  {dict.sell.uploadPhotos}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleLocalFileUpload}
-                    className="hidden"
-                  />
-                </label>
+                {uploadingPhotos && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-fjord">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {dict.sell.uploadingPhotos}
+                  </span>
+                )}
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                {PRESET_PHOTOS.map((src) => {
-                  const selected = selectedPhotos.includes(src);
-                  return (
-                    <button
-                      key={src}
-                      type="button"
-                      onClick={() => togglePresetPhoto(src)}
-                      className={`relative aspect-[16/10] overflow-hidden rounded-xl border-2 transition-all ${
-                        selected
-                          ? "border-fjord ring-2 ring-fjord/25"
-                          : "border-transparent opacity-70 hover:opacity-100"
+
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={handleDropPhotos}
+                className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors cursor-pointer ${
+                  dragActive
+                    ? "border-fjord bg-fjord/10"
+                    : "border-hairline bg-canvas hover:border-fjord/60"
+                } ${
+                  uploadingPhotos || selectedPhotos.length >= MAX_PHOTOS
+                    ? "opacity-60 pointer-events-none"
+                    : ""
+                }`}
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-fjord/10 text-fjord">
+                  {uploadingPhotos ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Upload className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="text-sm font-semibold text-ink">
+                  {uploadingPhotos
+                    ? dict.sell.uploadingPhotos
+                    : dict.sell.uploadPhotos}
+                </div>
+                <p className="text-xs text-muted max-w-md">
+                  {dict.sell.uploadDropHint}
+                </p>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  multiple
+                  disabled={uploadingPhotos || selectedPhotos.length >= MAX_PHOTOS}
+                  onChange={handleFileInputChange}
+                  className="hidden"
+                />
+              </label>
+
+              {selectedPhotos.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {selectedPhotos.map((src, idx) => (
+                    <div
+                      key={`${src}-${idx}`}
+                      className={`group relative aspect-[16/10] overflow-hidden rounded-xl border-2 bg-subtle ${
+                        idx === 0 ? "border-fjord" : "border-hairline"
                       }`}
                     >
                       <Image
                         src={src}
-                        alt="Sample vehicle"
+                        alt={`Uploaded vehicle ${idx + 1}`}
                         fill
-                        sizes="180px"
+                        sizes="240px"
                         className="object-cover"
                       />
-                    </button>
-                  );
-                })}
-              </div>
+                      {idx === 0 && (
+                        <span className="absolute left-2 top-2 rounded-md bg-fjord px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                          {dict.sell.coverPhoto}
+                        </span>
+                      )}
+                      <div className="absolute right-2 top-2 flex items-center gap-1">
+                        {idx > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCoverPhoto(idx)}
+                            title={dict.sell.makeCover}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/65 text-white hover:bg-fjord transition-colors cursor-pointer"
+                          >
+                            <Star className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleRemovePhoto(src)}
+                          title={dict.sell.removePhoto}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/65 text-white hover:bg-copper transition-colors cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-xl border border-hairline bg-canvas px-4 py-3 text-xs text-muted">
+                  <ImagePlus className="h-4 w-4 text-muted shrink-0" />
+                  <span>{dict.sell.noPhotosUploaded}</span>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-hairline pt-5">
@@ -864,17 +1028,37 @@ export function SellCarWizard({
         {/* STEP 4: Preview & Publish */}
         {step === 4 && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            <div className="md:col-span-5 relative aspect-[16/10] overflow-hidden rounded-2xl border border-hairline bg-subtle flex items-center justify-center text-xs text-muted">
-              {selectedPhotos[0] ? (
-                <Image
-                  src={selectedPhotos[0]}
-                  alt={`${make || "Vehicle"} ${model}`}
-                  fill
-                  sizes="400px"
-                  className="object-cover"
-                />
-              ) : (
-                <span>—</span>
+            <div className="md:col-span-5 space-y-2.5">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-hairline bg-subtle flex items-center justify-center text-xs text-muted">
+                {selectedPhotos[0] ? (
+                  <Image
+                    src={selectedPhotos[0]}
+                    alt={`${make || "Vehicle"} ${model}`}
+                    fill
+                    sizes="400px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span>{dict.sell.noPhotosUploaded}</span>
+                )}
+              </div>
+              {selectedPhotos.length > 1 && (
+                <div className="grid grid-cols-4 gap-2">
+                  {selectedPhotos.slice(1, 5).map((src, idx) => (
+                    <div
+                      key={`${src}-${idx}`}
+                      className="relative aspect-[16/10] overflow-hidden rounded-lg border border-hairline bg-subtle"
+                    >
+                      <Image
+                        src={src}
+                        alt={`Preview ${idx + 2}`}
+                        fill
+                        sizes="120px"
+                        className="object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
             <div className="md:col-span-7 space-y-3">
@@ -937,7 +1121,7 @@ export function SellCarWizard({
           ) : (
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || uploadingPhotos}
               onClick={handlePublish}
               className="inline-flex items-center gap-2 rounded-xl bg-copper px-6 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
             >
