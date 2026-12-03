@@ -36,6 +36,7 @@ import { formatEur, type Dictionary } from "@/lib/i18n";
 import { useToast } from "./ToastProvider";
 
 const MAX_PHOTOS = 8;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 async function optimizeImageFileForUpload(file: File): Promise<File> {
   if (file.size <= 1.8 * 1024 * 1024 || typeof document === "undefined") {
@@ -129,8 +130,107 @@ export function SellCarWizard({
 
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
+
+  const clearInvalid = (field: string) => {
+    setInvalidFields((prev) => {
+      if (!prev.has(field)) return prev;
+      const next = new Set(prev);
+      next.delete(field);
+      return next;
+    });
+  };
+
+  const fieldRing = (field: string) =>
+    invalidFields.has(field)
+      ? "border-copper ring-2 ring-copper/20"
+      : "border-hairline";
+
+  const getInvalidFieldsForStep = (stepIdx: number): string[] => {
+    const missing: string[] = [];
+    if (stepIdx === 0) {
+      if (!make.trim()) missing.push("make");
+      if (!model.trim()) missing.push("model");
+      const parsedYear = Number(year);
+      if (
+        !year.trim() ||
+        !Number.isFinite(parsedYear) ||
+        parsedYear < 1950 ||
+        parsedYear > 2030
+      ) {
+        missing.push("year");
+      }
+      const parsedMileage = Number(mileageKm);
+      if (
+        !mileageKm.trim() ||
+        !Number.isFinite(parsedMileage) ||
+        parsedMileage < 0
+      ) {
+        missing.push("mileageKm");
+      }
+      if (!bodyType) missing.push("bodyType");
+    } else if (stepIdx === 1) {
+      if (!fuel) missing.push("fuel");
+      if (!transmission) missing.push("transmission");
+      if (!drivetrain) missing.push("drivetrain");
+      if (!color) missing.push("color");
+      const parsedPowerHp = Number(powerHp);
+      if (
+        !powerHp.trim() ||
+        !Number.isFinite(parsedPowerHp) ||
+        parsedPowerHp <= 0
+      ) {
+        missing.push("powerHp");
+      }
+    } else if (stepIdx === 3) {
+      const parsedPrice = Number(priceEur);
+      if (
+        !priceEur.trim() ||
+        !Number.isFinite(parsedPrice) ||
+        parsedPrice <= 0
+      ) {
+        missing.push("priceEur");
+      }
+      if (!locationCity.trim()) missing.push("locationCity");
+      if (!region.trim()) missing.push("region");
+      if (!sellerName.trim()) missing.push("sellerName");
+      if (!phone.trim()) missing.push("phone");
+      if (!email.trim()) missing.push("email");
+    }
+    return missing;
+  };
+
+  const handleNextStep = () => {
+    const missing = getInvalidFieldsForStep(step);
+    if (missing.length > 0) {
+      setInvalidFields(new Set(missing));
+      toast.error(dict.sell.stepRequiredError);
+      return;
+    }
+    setInvalidFields(new Set());
+    setStep((s) => Math.min(4, s + 1));
+  };
+
+  const handleStepperClick = (targetIdx: number) => {
+    if (targetIdx <= step) {
+      setInvalidFields(new Set());
+      setStep(targetIdx);
+      return;
+    }
+    for (let s = step; s < targetIdx; s += 1) {
+      const missing = getInvalidFieldsForStep(s);
+      if (missing.length > 0) {
+        setStep(s);
+        setInvalidFields(new Set(missing));
+        toast.error(dict.sell.stepRequiredError);
+        return;
+      }
+    }
+    setInvalidFields(new Set());
+    setStep(targetIdx);
+  };
 
   const suggestedPrice = useMemo(() => {
     const parsedYear = Number(year);
@@ -217,6 +317,10 @@ export function SellCarWizard({
       const uploadedUrls: string[] = [];
       for (const file of picked) {
         const prepared = await optimizeImageFileForUpload(file);
+        if (prepared.size > MAX_UPLOAD_BYTES) {
+          toast.error(`${file.name}: ${dict.sell.fileTooLargeError}`);
+          continue;
+        }
         const formData = new FormData();
         formData.append("files", prepared);
 
@@ -294,47 +398,20 @@ export function SellCarWizard({
   };
 
   const handlePublish = async () => {
+    for (const checkStep of [0, 1, 3]) {
+      const missing = getInvalidFieldsForStep(checkStep);
+      if (missing.length > 0) {
+        setInvalidFields(new Set(missing));
+        setStep(checkStep);
+        toast.error(dict.sell.missingFieldsError);
+        return;
+      }
+    }
+
     const parsedYear = Number(year);
     const parsedMileage = Number(mileageKm);
     const parsedPowerHp = Number(powerHp);
     const parsedPrice = Number(priceEur);
-
-    if (
-      !make.trim() ||
-      !model.trim() ||
-      !year.trim() ||
-      !Number.isFinite(parsedYear) ||
-      parsedYear < 1950 ||
-      !mileageKm.trim() ||
-      !Number.isFinite(parsedMileage) ||
-      parsedMileage < 0 ||
-      !bodyType
-    ) {
-      toast.error(dict.sell.missingFieldsError);
-      setStep(0);
-      return;
-    }
-
-    if (!fuel || !transmission || !drivetrain || !color || !powerHp.trim() || !Number.isFinite(parsedPowerHp) || parsedPowerHp <= 0) {
-      toast.error(dict.sell.missingFieldsError);
-      setStep(1);
-      return;
-    }
-
-    if (
-      !priceEur.trim() ||
-      !Number.isFinite(parsedPrice) ||
-      parsedPrice <= 0 ||
-      !locationCity.trim() ||
-      !region.trim() ||
-      !sellerName.trim() ||
-      !phone.trim() ||
-      !email.trim()
-    ) {
-      toast.error(dict.sell.missingFieldsError);
-      setStep(3);
-      return;
-    }
 
     setSubmitting(true);
     try {
@@ -443,7 +520,7 @@ export function SellCarWizard({
             <li key={label}>
               <button
                 type="button"
-                onClick={() => idx <= step && setStep(idx)}
+                onClick={() => handleStepperClick(idx)}
                 className={`w-full rounded-xl border p-3 text-left transition-colors ${
                   active
                     ? "border-fjord bg-fjord/5 text-fjord"
@@ -511,7 +588,7 @@ export function SellCarWizard({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.filters.make}
+                  {dict.filters.make} <span className="text-copper">*</span>
                 </label>
                 <select
                   value={make}
@@ -519,8 +596,9 @@ export function SellCarWizard({
                     const nextMake = e.target.value;
                     setMake(nextMake);
                     setModel("");
+                    clearInvalid("make");
                   }}
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm text-ink ${fieldRing("make")}`}
                 >
                   <option value="">{dict.sell.selectPlaceholder}</option>
                   {make && !(make in MAKES_AND_MODELS) && (
@@ -536,15 +614,18 @@ export function SellCarWizard({
 
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.filters.model}
+                  {dict.filters.model} <span className="text-copper">*</span>
                 </label>
                 <input
                   type="text"
                   list="sell-model-suggestions"
                   value={model}
-                  onChange={(e) => setModel(e.target.value)}
+                  onChange={(e) => {
+                    setModel(e.target.value);
+                    clearInvalid("model");
+                  }}
                   placeholder="XC60, Corolla, Model 3..."
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink"
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm text-ink ${fieldRing("model")}`}
                 />
                 {make && MAKES_AND_MODELS[make] && (
                   <datalist id="sell-model-suggestions">
@@ -570,39 +651,48 @@ export function SellCarWizard({
 
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.detail.specs.year}
+                  {dict.detail.specs.year} <span className="text-copper">*</span>
                 </label>
                 <input
                   type="number"
                   value={year}
-                  onChange={(e) => setYear(e.target.value)}
+                  onChange={(e) => {
+                    setYear(e.target.value);
+                    clearInvalid("year");
+                  }}
                   placeholder="2023"
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm tabular-nums ${fieldRing("year")}`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.detail.specs.mileage}
+                  {dict.detail.specs.mileage} <span className="text-copper">*</span>
                 </label>
                 <input
                   type="number"
                   step={1000}
                   value={mileageKm}
-                  onChange={(e) => setMileageKm(e.target.value)}
+                  onChange={(e) => {
+                    setMileageKm(e.target.value);
+                    clearInvalid("mileageKm");
+                  }}
                   placeholder="45000"
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm tabular-nums ${fieldRing("mileageKm")}`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.filters.bodyType}
+                  {dict.filters.bodyType} <span className="text-copper">*</span>
                 </label>
                 <select
                   value={bodyType}
-                  onChange={(e) => setBodyType(e.target.value as BodyTypeKey | "")}
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                  onChange={(e) => {
+                    setBodyType(e.target.value as BodyTypeKey | "");
+                    clearInvalid("bodyType");
+                  }}
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("bodyType")}`}
                 >
                   <option value="">{dict.sell.selectPlaceholder}</option>
                   {BODY_TYPE_KEYS.map((b) => (
@@ -621,18 +711,19 @@ export function SellCarWizard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">
-                {dict.filters.fuel}
+                {dict.filters.fuel} <span className="text-copper">*</span>
               </label>
               <select
                 value={fuel}
                 onChange={(e) => {
                   const nextFuel = e.target.value as FuelKey | "";
                   setFuel(nextFuel);
+                  clearInvalid("fuel");
                   if (nextFuel === "electric") {
                     setEngineSizeLiters("");
                   }
                 }}
-                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("fuel")}`}
               >
                 <option value="">{dict.sell.selectPlaceholder}</option>
                 {FUEL_KEYS.map((f) => (
@@ -645,14 +736,15 @@ export function SellCarWizard({
 
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">
-                {dict.filters.transmission}
+                {dict.filters.transmission} <span className="text-copper">*</span>
               </label>
               <select
                 value={transmission}
-                onChange={(e) =>
-                  setTransmission(e.target.value as TransmissionKey | "")
-                }
-                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                onChange={(e) => {
+                  setTransmission(e.target.value as TransmissionKey | "");
+                  clearInvalid("transmission");
+                }}
+                className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("transmission")}`}
               >
                 <option value="">{dict.sell.selectPlaceholder}</option>
                 {TRANSMISSION_KEYS.map((t) => (
@@ -665,14 +757,15 @@ export function SellCarWizard({
 
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">
-                {dict.filters.drivetrain}
+                {dict.filters.drivetrain} <span className="text-copper">*</span>
               </label>
               <select
                 value={drivetrain}
-                onChange={(e) =>
-                  setDrivetrain(e.target.value as DrivetrainKey | "")
-                }
-                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                onChange={(e) => {
+                  setDrivetrain(e.target.value as DrivetrainKey | "");
+                  clearInvalid("drivetrain");
+                }}
+                className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("drivetrain")}`}
               >
                 <option value="">{dict.sell.selectPlaceholder}</option>
                 {DRIVETRAIN_KEYS.map((d) => (
@@ -685,12 +778,15 @@ export function SellCarWizard({
 
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">
-                {dict.filters.color}
+                {dict.filters.color} <span className="text-copper">*</span>
               </label>
               <select
                 value={color}
-                onChange={(e) => setColor(e.target.value as ColorKey | "")}
-                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                onChange={(e) => {
+                  setColor(e.target.value as ColorKey | "");
+                  clearInvalid("color");
+                }}
+                className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("color")}`}
               >
                 <option value="">{dict.sell.selectPlaceholder}</option>
                 {COLOR_KEYS.map((c) => (
@@ -718,14 +814,17 @@ export function SellCarWizard({
 
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">
-                {dict.detail.specs.power} (hv)
+                {dict.detail.specs.power} (hv) <span className="text-copper">*</span>
               </label>
               <input
                 type="number"
                 value={powerHp}
-                onChange={(e) => setPowerHp(e.target.value)}
+                onChange={(e) => {
+                  setPowerHp(e.target.value);
+                  clearInvalid("powerHp");
+                }}
                 placeholder="204"
-                className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm tabular-nums"
+                className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm tabular-nums ${fieldRing("powerHp")}`}
               />
             </div>
 
@@ -835,15 +934,18 @@ export function SellCarWizard({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.filters.priceRange}
+                  {dict.filters.priceRange} <span className="text-copper">*</span>
                 </label>
                 <input
                   type="number"
                   step={100}
                   value={priceEur}
-                  onChange={(e) => setPriceEur(e.target.value)}
+                  onChange={(e) => {
+                    setPriceEur(e.target.value);
+                    clearInvalid("priceEur");
+                  }}
                   placeholder="29900"
-                  className="w-full rounded-xl border border-hairline bg-surface px-4 py-2.5 text-lg font-bold text-fjord tabular-nums"
+                  className={`w-full rounded-xl border bg-surface px-4 py-2.5 text-lg font-bold text-fjord tabular-nums ${fieldRing("priceEur")}`}
                 />
               </div>
             </div>
@@ -974,23 +1076,29 @@ export function SellCarWizard({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  Kaupunki / City
+                  Kaupunki / City <span className="text-copper">*</span>
                 </label>
                 <input
                   type="text"
                   value={locationCity}
-                  onChange={(e) => setLocationCity(e.target.value)}
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                  onChange={(e) => {
+                    setLocationCity(e.target.value);
+                    clearInvalid("locationCity");
+                  }}
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("locationCity")}`}
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
-                  {dict.filters.region}
+                  {dict.filters.region} <span className="text-copper">*</span>
                 </label>
                 <select
                   value={region}
-                  onChange={(e) => setRegion(e.target.value)}
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                  onChange={(e) => {
+                    setRegion(e.target.value);
+                    clearInvalid("region");
+                  }}
+                  className={`w-full rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("region")}`}
                 >
                   <option value="">{dict.sell.selectPlaceholder}</option>
                   {FINNISH_REGIONS.map((r) => (
@@ -1003,23 +1111,32 @@ export function SellCarWizard({
               <input
                 type="text"
                 value={sellerName}
-                onChange={(e) => setSellerName(e.target.value)}
-                placeholder={dict.detail.contact.namePlaceholder}
-                className="rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                onChange={(e) => {
+                  setSellerName(e.target.value);
+                  clearInvalid("sellerName");
+                }}
+                placeholder={`${dict.detail.contact.namePlaceholder} *`}
+                className={`rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("sellerName")}`}
               />
               <input
                 type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder={dict.detail.contact.phonePlaceholder}
-                className="rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearInvalid("phone");
+                }}
+                placeholder={`${dict.detail.contact.phonePlaceholder} *`}
+                className={`rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("phone")}`}
               />
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={dict.detail.contact.emailPlaceholder}
-                className="rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-sm"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearInvalid("email");
+                }}
+                placeholder={`${dict.detail.contact.emailPlaceholder} *`}
+                className={`rounded-xl border bg-canvas px-3 py-2.5 text-sm ${fieldRing("email")}`}
               />
             </div>
           </div>
@@ -1112,8 +1229,8 @@ export function SellCarWizard({
           {step < 4 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => Math.min(4, s + 1))}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-fjord px-5 py-2.5 text-sm font-semibold text-white hover:bg-fjord-dark"
+              onClick={handleNextStep}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-fjord px-5 py-2.5 text-sm font-semibold text-white hover:bg-fjord-dark cursor-pointer"
             >
               {dict.sell.nextStep}
               <ArrowRight className="h-4 w-4" />

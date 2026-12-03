@@ -14,7 +14,7 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/webp",
   "image/avif",
 ]);
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_FILES_PER_REQUEST = 8;
 
 export async function POST(request: NextRequest) {
@@ -29,8 +29,7 @@ export async function POST(request: NextRequest) {
   if (!isR2Configured()) {
     return NextResponse.json(
       {
-        error:
-          "Cloudflare R2 credentials (R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY) are not configured on the server.",
+        error: "Image storage is not configured on the server.",
       },
       { status: 503 }
     );
@@ -69,7 +68,7 @@ export async function POST(request: NextRequest) {
       }
       if (file.size > MAX_FILE_BYTES) {
         return NextResponse.json(
-          { error: "Each image must be 8 MB or smaller" },
+          { error: "Each image must be 4 MB or smaller" },
           { status: 400 }
         );
       }
