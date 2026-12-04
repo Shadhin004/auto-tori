@@ -90,6 +90,7 @@ export interface SafeUser {
   companyWebsite: string | null;
   dealerId: string | null;
   verified: boolean;
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -109,6 +110,7 @@ export function toSafeUser(user: User): SafeUser {
     companyWebsite: user.companyWebsite,
     dealerId: user.dealerId,
     verified: user.verified,
+    emailVerified: user.emailVerified,
     createdAt: user.createdAt.toISOString(),
   };
 }

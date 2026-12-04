@@ -25,6 +25,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        {
+          error: "Please verify your email address before signing in.",
+          code: "EMAIL_NOT_VERIFIED",
+          email: user.email,
+        },
+        { status: 403 }
+      );
+    }
+
     const response = NextResponse.json({ user: toSafeUser(user) });
     attachSessionCookie(response, user);
     return response;

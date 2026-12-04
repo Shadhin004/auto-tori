@@ -33,15 +33,31 @@ model User {
   companyAddress String?
   companyHours   String?
   companyWebsite String?
-  dealerId       String?
-  dealer         Dealer?      @relation(fields: [dealerId], references: [id], onDelete: SetNull)
-  verified       Boolean      @default(false)
-  cars           CarListing[]
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  dealerId           String?
+  dealer             Dealer?                  @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  verified           Boolean                  @default(false)
+  emailVerified      Boolean                  @default(false)
+  emailVerifiedAt    DateTime?
+  cars               CarListing[]
+  verificationTokens EmailVerificationToken[]
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
 
   @@index([role])
   @@index([dealerId])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  codeHash  String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Dealer {

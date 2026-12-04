@@ -57,6 +57,8 @@ async function main() {
       city: "Kuopio",
       region: "Pohjois-Savo",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
     create: {
       email: "mikko.halonen@autotori.fi",
@@ -67,6 +69,8 @@ async function main() {
       city: "Kuopio",
       region: "Pohjois-Savo",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
   });
 
@@ -85,6 +89,8 @@ async function main() {
       companyWebsite: "https://pohjolanauto.fi",
       dealerId: "pohjolan-auto",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
     create: {
       email: "myynti@pohjolanauto.fi",
@@ -101,6 +107,8 @@ async function main() {
       companyWebsite: "https://pohjolanauto.fi",
       dealerId: "pohjolan-auto",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
   });
 
@@ -118,6 +126,8 @@ async function main() {
       companyHours: "Ma–Pe 09–18, La 10–16",
       dealerId: "helsingin-sahkoauto",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
     create: {
       email: "info@helsinginsahkoauto.fi",
@@ -133,6 +143,8 @@ async function main() {
       companyHours: "Ma–Pe 09–18, La 10–16",
       dealerId: "helsingin-sahkoauto",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
   });
 
@@ -144,6 +156,8 @@ async function main() {
       city: "Helsinki",
       region: "Uusimaa",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
     create: {
       email: "admin@autotori.fi",
@@ -153,6 +167,8 @@ async function main() {
       city: "Helsinki",
       region: "Uusimaa",
       verified: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
     },
   });
 

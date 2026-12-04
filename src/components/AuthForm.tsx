@@ -8,6 +8,7 @@ import { FINNISH_REGIONS } from "@/lib/data/types";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n";
 import { useToast } from "./ToastProvider";
+import { VerifyEmailClient } from "./VerifyEmailClient";
 
 export function AuthForm({
   mode,
@@ -38,6 +39,7 @@ export function AuthForm({
   const [companyWebsite, setCompanyWebsite] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +67,8 @@ export function AuthForm({
               phone,
               city,
               region,
+              locale,
+              nextPath,
               ...(role === "COMPANY"
                 ? {
                     companyName,
@@ -82,8 +86,25 @@ export function AuthForm({
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
+      if (data.code === "EMAIL_NOT_VERIFIED") {
+        setPendingVerificationEmail(data.email || email);
+        toast.error(data.error || dict.auth.verifyTitle);
+        return;
+      }
       if (!res.ok) {
         throw new Error(data.error || dict.toasts.genericError);
+      }
+
+      if (data.requiresEmailVerification) {
+        setPendingVerificationEmail(data.email || email);
+        if (data.emailSent) {
+          toast.success(dict.auth.verifyEmailSent);
+        } else if (data.deliveryMode === "unconfigured") {
+          toast.error(dict.auth.verifyProviderNotice);
+        } else {
+          toast.success(dict.auth.verifyEmailSent);
+        }
+        return;
       }
 
       toast.success(
@@ -106,6 +127,17 @@ export function AuthForm({
       setLoading(false);
     }
   };
+
+  if (pendingVerificationEmail) {
+    return (
+      <VerifyEmailClient
+        locale={locale}
+        dict={dict}
+        initialEmail={pendingVerificationEmail}
+        nextPath={nextPath}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-xl rounded-3xl border border-hairline bg-surface p-6 sm:p-8 shadow-xs space-y-6">

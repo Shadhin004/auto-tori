@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { attachSessionCookie, hashPassword, toSafeUser } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
+import { hasLocale, type Locale } from "@/lib/i18n/config";
+import { issueAndSendVerificationEmail } from "@/lib/email";
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,6 +60,17 @@ export async function POST(request: NextRequest) {
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
+      if (!existing.emailVerified) {
+        return NextResponse.json(
+          {
+            error:
+              "An account with this email is pending verification. Enter your verification code or resend the email.",
+            code: "EMAIL_NOT_VERIFIED",
+            email: existing.email,
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
         { error: "An account with this email already exists" },
         { status: 409 }
@@ -147,15 +160,37 @@ export async function POST(request: NextRequest) {
         companyWebsite,
         dealerId,
         verified: false,
+        emailVerified: false,
       },
     });
 
-    const response = NextResponse.json(
-      { user: toSafeUser(user) },
+    const rawLocale = String(body.locale || "fi");
+    const locale: Locale = hasLocale(rawLocale) ? rawLocale : "fi";
+    const nextPath =
+      typeof body.nextPath === "string" &&
+      body.nextPath.startsWith(`/${locale}/`) &&
+      !body.nextPath.startsWith("//")
+        ? body.nextPath
+        : undefined;
+
+    const delivery = await issueAndSendVerificationEmail({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      locale,
+      originUrl: request.nextUrl.origin,
+      nextPath,
+    });
+
+    return NextResponse.json(
+      {
+        requiresEmailVerification: true,
+        email: user.email,
+        emailSent: delivery.delivered,
+        deliveryMode: delivery.mode,
+      },
       { status: 201 }
     );
-    attachSessionCookie(response, user);
-    return response;
   } catch (error) {
     console.error("POST /api/auth/register error:", error);
     return NextResponse.json(
